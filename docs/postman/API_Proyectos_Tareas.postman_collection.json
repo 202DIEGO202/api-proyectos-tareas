@@ -4,28 +4,119 @@
     "description": "Ejecuta en orden: Registro (o Login) guarda el token; Crear proyecto y Crear tarea guardan sus ids. Cambia la variable baseUrl según el entorno.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
   "variable": [
-    { "key": "token", "value": "" },
-    { "key": "projectId", "value": "" },
-    { "key": "taskId", "value": "" }
+    {
+      "key": "baseUrl",
+      "value": "https://148-113-146-80.sslip.io/api/v1"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "projectId",
+      "value": ""
+    },
+    {
+      "key": "taskId",
+      "value": ""
+    }
   ],
   "item": [
-    { "name": "Salud", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/health" } },
+    {
+      "name": "Salud",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
     {
       "name": "Auth",
       "item": [
         {
           "name": "Registro",
-          "event": [{ "listen": "test", "script": { "exec": ["const b = pm.response.json();", "if (b.data && b.data.token) pm.collectionVariables.set('token', b.data.token);", "pm.test('201', () => pm.response.to.have.status(201));"] } }],
-          "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/register", "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Ana Pérez\",\n  \"email\": \"ana@example.com\",\n  \"password\": \"Secreta123\"\n}" } }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const b = pm.response.json();",
+                  "if (b.data && b.data.token) pm.collectionVariables.set('token', b.data.token);",
+                  "pm.test('201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Ana Pérez\",\n  \"email\": \"ana@example.com\",\n  \"password\": \"Secreta123\"\n}"
+            }
+          }
         },
         {
           "name": "Login",
-          "event": [{ "listen": "test", "script": { "exec": ["const b = pm.response.json();", "if (b.data && b.data.token) pm.collectionVariables.set('token', b.data.token);", "pm.test('200', () => pm.response.to.have.status(200));"] } }],
-          "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/login", "body": { "mode": "raw", "raw": "{\n  \"email\": \"ana@example.com\",\n  \"password\": \"Secreta123\"\n}" } }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const b = pm.response.json();",
+                  "if (b.data && b.data.token) pm.collectionVariables.set('token', b.data.token);",
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ana@example.com\",\n  \"password\": \"Secreta123\"\n}"
+            }
+          }
         },
-        { "name": "Mi perfil", "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" } }
+        {
+          "name": "Mi perfil",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
       ]
     },
     {
@@ -33,14 +124,88 @@
       "item": [
         {
           "name": "Crear proyecto",
-          "event": [{ "listen": "test", "script": { "exec": ["const b = pm.response.json();", "if (b.data) pm.collectionVariables.set('projectId', b.data.id);", "pm.test('201', () => pm.response.to.have.status(201));"] } }],
-          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/projects", "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Sitio web\",\n  \"descripcion\": \"Rediseño completo\"\n}" } }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const b = pm.response.json();",
+                  "if (b.data) pm.collectionVariables.set('projectId', b.data.id);",
+                  "pm.test('201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/projects",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Sitio web\",\n  \"descripcion\": \"Rediseño completo\"\n}"
+            }
+          }
         },
-        { "name": "Listar proyectos", "request": { "method": "GET", "url": "{{baseUrl}}/projects?page=1&limit=20" } },
-        { "name": "Consultar proyecto", "request": { "method": "GET", "url": "{{baseUrl}}/projects/{{projectId}}" } },
-        { "name": "Actualizar proyecto (PATCH)", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/projects/{{projectId}}", "body": { "mode": "raw", "raw": "{\n  \"estado\": \"pausado\"\n}" } } },
-        { "name": "Reemplazar proyecto (PUT)", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/projects/{{projectId}}", "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Sitio web v2\",\n  \"descripcion\": \"Segunda fase\",\n  \"estado\": \"activo\"\n}" } } },
-        { "name": "Tareas del proyecto", "request": { "method": "GET", "url": "{{baseUrl}}/projects/{{projectId}}/tasks" } }
+        {
+          "name": "Listar proyectos",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/projects?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Consultar proyecto",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/projects/{{projectId}}"
+          }
+        },
+        {
+          "name": "Actualizar proyecto (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/projects/{{projectId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"pausado\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reemplazar proyecto (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/projects/{{projectId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Sitio web v2\",\n  \"descripcion\": \"Segunda fase\",\n  \"estado\": \"activo\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Tareas del proyecto",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/projects/{{projectId}}/tasks"
+          }
+        }
       ]
     },
     {
@@ -48,15 +213,79 @@
       "item": [
         {
           "name": "Crear tarea",
-          "event": [{ "listen": "test", "script": { "exec": ["const b = pm.response.json();", "if (b.data) pm.collectionVariables.set('taskId', b.data.id);", "pm.test('201', () => pm.response.to.have.status(201));"] } }],
-          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/tasks", "body": { "mode": "raw", "raw": "{\n  \"titulo\": \"Diseñar portada\",\n  \"prioridad\": \"alta\",\n  \"fechaLimite\": \"2026-12-31\",\n  \"project\": \"{{projectId}}\"\n}" } }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const b = pm.response.json();",
+                  "if (b.data) pm.collectionVariables.set('taskId', b.data.id);",
+                  "pm.test('201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Diseñar portada\",\n  \"prioridad\": \"alta\",\n  \"fechaLimite\": \"2026-12-31\",\n  \"project\": \"{{projectId}}\"\n}"
+            }
+          }
         },
-        { "name": "Listar tareas (filtros)", "request": { "method": "GET", "url": "{{baseUrl}}/tasks?estado=pendiente&prioridad=alta" } },
-        { "name": "Consultar tarea", "request": { "method": "GET", "url": "{{baseUrl}}/tasks/{{taskId}}" } },
-        { "name": "Actualizar tarea (PATCH)", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/tasks/{{taskId}}", "body": { "mode": "raw", "raw": "{\n  \"estado\": \"completada\"\n}" } } },
-        { "name": "Eliminar tarea", "request": { "method": "DELETE", "url": "{{baseUrl}}/tasks/{{taskId}}" } }
+        {
+          "name": "Listar tareas (filtros)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tasks?estado=pendiente&prioridad=alta"
+          }
+        },
+        {
+          "name": "Consultar tarea",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tasks/{{taskId}}"
+          }
+        },
+        {
+          "name": "Actualizar tarea (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tasks/{{taskId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"completada\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Eliminar tarea",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/tasks/{{taskId}}"
+          }
+        }
       ]
     },
-    { "name": "Eliminar proyecto (al final)", "request": { "method": "DELETE", "url": "{{baseUrl}}/projects/{{projectId}}" } }
+    {
+      "name": "Eliminar proyecto (al final)",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/projects/{{projectId}}"
+      }
+    }
   ]
 }
