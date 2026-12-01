@@ -6,7 +6,10 @@ services:
   mongo:
     image: mongo:7
     restart: unless-stopped
-    # Sin "ports": solo accesible desde la red interna de Docker.
+    # Solo en 127.0.0.1 de la VPS: NO es accesible desde internet.
+    # Para usar Compass desde tu PC, abre un túnel SSH (ver README).
+    ports:
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongo_data:/data/db
 
