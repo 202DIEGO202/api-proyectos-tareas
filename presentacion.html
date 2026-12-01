@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API Proyectos y Tareas</title>
+<style>
+  :root {
+    --bg: #0f1420; --panel: #171e2e; --panel2: #1e2739; --line: #2b3650;
+    --text: #e8ecf4; --muted: #94a0b8; --accent: #4f8cff; --accent2: #2fbf8f; --warn: #f0b429; --err: #ef6b6b;
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  .deck { position: relative; height: 100%; }
+  .slide { position: absolute; inset: 0; padding: 56px max(16px, 7vw) 96px; overflow-y: auto;
+    opacity: 0; transform: translateX(40px); pointer-events: none; transition: opacity .35s, transform .35s; }
+  .slide.active { opacity: 1; transform: none; pointer-events: auto; }
+  .slide.prev { transform: translateX(-40px); }
+  .kicker { color: var(--accent); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; font-size: 13px; }
+  h1 { font-size: clamp(32px, 5vw, 56px); line-height: 1.1; margin: 10px 0 18px; }
+  h2 { font-size: clamp(26px, 3.4vw, 38px); margin: 6px 0 22px; }
+  h3 { margin: 0 0 8px; font-size: 18px; }
+  p.lead { font-size: 20px; color: var(--muted); max-width: 760px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .card p, .card li { color: var(--muted); margin: 4px 0; font-size: 15px; }
+  .card ul { padding-left: 18px; margin: 6px 0 0; }
+  .tag { display: inline-block; font: 12px var(--mono); padding: 2px 8px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); margin: 2px 4px 2px 0; }
+  code, pre { font-family: var(--mono); }
+  pre { background: #0b0f18; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: 14px; margin: 0; }
+  .k { color: #7cb7ff } .s { color: #9bd98f } .c { color: #6b7790 } .n { color: #f0b429 }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 6px; font: 600 12px var(--mono); min-width: 62px; text-align: center; }
+  .GET { background: #1d3a5f; color: #8cc2ff } .POST { background: #1d4a3a; color: #7fe0b5 }
+  .PATCH, .PUT { background: #4a3d1a; color: #f3cf6b } .DELETE { background: #4d2323; color: #ff9c9c }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  td, th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0; }
+  .flow .step { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 15px; cursor: pointer; transition: border-color .2s, background .2s; }
+  .flow .step.on { border-color: var(--accent); background: #1a2846; }
+  .flow .arrow { color: var(--muted); }
+  .explain { min-height: 70px; color: var(--muted); background: var(--panel); border-left: 3px solid var(--accent); padding: 12px 16px; border-radius: 0 8px 8px 0; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tabs button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; font: inherit; font-size: 14px; }
+  .tabs button.on { border-color: var(--accent); background: #1a2846; }
+  .er { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 10px; align-items: center; }
+  .er .rel { color: var(--accent); font: 600 14px var(--mono); text-align: center; }
+  @media (max-width: 760px) { .er { grid-template-columns: 1fr; } .er .rel { transform: rotate(90deg); } }
+  .field { font: 14px var(--mono); color: var(--text); padding: 3px 0; border-bottom: 1px dashed var(--line); }
+  .field small { color: var(--muted); font-family: system-ui, sans-serif; }
+  .check li { list-style: none; margin: 6px 0; padding-left: 26px; position: relative; color: var(--text); }
+  .check li::before { content: "✓"; position: absolute; left: 0; color: var(--accent2); font-weight: 700; }
+  .status { border-radius: 12px; padding: 18px; border: 1px solid var(--warn); background: #2b2412; }
+  .status h3 { color: var(--warn); }
+  /* barra inferior */
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 16px; background: rgba(15,20,32,.92); border-top: 1px solid var(--line); backdrop-filter: blur(6px); }
+  .bar button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; width: 42px; height: 38px; font-size: 18px; cursor: pointer; }
+  .bar button:disabled { opacity: .35; cursor: default; }
+  .progress { flex: 1; height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; }
+  .progress div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); width: 0; transition: width .35s; }
+  .counter { font: 14px var(--mono); color: var(--muted); min-width: 60px; text-align: right; }
+  .dots { display: flex; gap: 6px; }
+  .dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); cursor: pointer; }
+  .dots span.on { background: var(--accent); }
+  @media (max-width: 640px) { .dots { display: none; } .slide { padding-top: 32px; } }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 26px; }
+  kbd { font: 12px var(--mono); background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+  <section class="slide">
+    <div class="kicker">Proyecto backend</div>
+    <h1>API REST de<br>Proyectos y Tareas</h1>
+    <p class="lead">Una API para que cada usuario registre sus proyectos y organice sus tareas, con autenticación segura y datos en MongoDB Atlas.</p>
+    <div style="margin-top:22px">
+      <span class="tag">Node.js</span><span class="tag">Express</span><span class="tag">MongoDB Atlas</span><span class="tag">Mongoose</span>
+      <span class="tag">bcrypt</span><span class="tag">JWT</span><span class="tag">Joi</span><span class="tag">Docker</span><span class="tag">Nginx</span>
+    </div>
+    <p class="hint">Navega con <kbd>←</kbd> <kbd>→</kbd>, <kbd>Espacio</kbd>, <kbd>Inicio</kbd>/<kbd>Fin</kbd> o deslizando en pantallas táctiles.</p>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">Objetivo</div>
+    <h2>¿Qué resuelve?</h2>
+    <div class="grid">
+      <div class="card"><h3>👤 Cuentas</h3><p>Registro e inicio de sesión con contraseña cifrada y token de acceso.</p></div>
+      <div class="card"><h3>📁 Proyectos</h3><p>Crear, listar, consultar, actualizar y eliminar proyectos propios.</p></div>
+      <div class="card"><h3>✅ Tareas</h3><p>Tareas con estado, prioridad y fecha límite, agrupadas por proyecto.</p></div>
+      <div class="card"><h3>🔒 Privacidad</h3><p>Cada usuario solo ve y modifica sus propios datos.</p></div>
+    </div>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">Arquitectura</div>
+    <h2>MVC: el recorrido de una solicitud</h2>
+    <p style="color:var(--muted)">Haz clic en cada paso para ver qué hace.</p>
+    <div class="flow" id="flow">
+      <div class="step" data-i="0">Ruta</div><span class="arrow">→</span>
+      <div class="step" data-i="1">Auth JWT</div><span class="arrow">→</span>
+      <div class="step" data-i="2">Validación</div><span class="arrow">→</span>
+      <div class="step" data-i="3">Controlador</div><span class="arrow">→</span>
+      <div class="step" data-i="4">Modelo</div><span class="arrow">→</span>
+      <div class="step" data-i="5">Respuesta JSON</div>
+    </div>
+    <div class="explain" id="flowText"></div>
+    <pre style="margin-top:18px"><span class="c">src/</span>
+├── <span class="k">config/</span>       variables de entorno y conexión a MongoDB
+├── <span class="k">models/</span>       User · Project · Task           <span class="c">(Modelo)</span>
+├── <span class="k">controllers/</span>  auth · project · task           <span class="c">(Controlador)</span>
+├── <span class="k">routes/</span>       URL → middleware → controlador
+├── <span class="k">middleware/</span>   auth · validate · errorHandler
+├── <span class="k">validations/</span>  esquemas Joi
+└── <span class="k">app.js / server.js</span></pre>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">Datos</div>
+    <h2>Tres modelos y sus relaciones</h2>
+    <div class="er">
+      <div class="card"><h3>Usuario</h3>
+        <div class="field">nombre</div><div class="field">email <small>único</small></div>
+        <div class="field">password <small>hash bcrypt</small></div><div class="field">createdAt · updatedAt</div></div>
+      <div class="rel">1 ─── N</div>
+      <div class="card"><h3>Proyecto</h3>
+        <div class="field">nombre</div><div class="field">descripcion</div>
+        <div class="field">estado <small>activo · pausado · completado · archivado</small></div>
+        <div class="field">owner <small>→ Usuario</small></div><div class="field">createdAt · updatedAt</div></div>
+      <div class="rel">1 ─── N</div>
+      <div class="card"><h3>Tarea</h3>
+        <div class="field">titulo · descripcion</div>
+        <div class="field">estado <small>pendiente · en_progreso · completada</small></div>
+        <div class="field">prioridad <small>baja · media · alta</small></div>
+        <div class="field">fechaLimite <small>opcional</small></div>
+        <div class="field">project <small>→ Proyecto</small></div><div class="field">owner <small>→ Usuario</small></div></div>
+    </div>
+    <p style="color:var(--muted);margin-top:16px">La tarea guarda también su <code>owner</code> para filtrar "mis tareas" en una sola consulta. Al borrar un proyecto se borran sus tareas.</p>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">Autenticación</div>
+    <h2>bcrypt + JWT</h2>
+    <div class="grid">
+      <div class="card"><h3>1 · Registro</h3><p>La contraseña se convierte en un hash bcrypt (12 rondas) antes de guardarse. Nunca se almacena ni se devuelve en texto plano.</p></div>
+      <div class="card"><h3>2 · Login</h3><p>bcrypt compara la contraseña con el hash. Si coincide, se firma un JWT con el id del usuario y una vigencia configurable.</p></div>
+      <div class="card"><h3>3 · Solicitudes privadas</h3><p>El cliente envía <code>Authorization: Bearer &lt;token&gt;</code>. El middleware verifica firma, algoritmo y expiración.</p></div>
+    </div>
+    <pre style="margin-top:18px"><span class="c">// models/User.js</span>
+userSchema.<span class="k">pre</span>(<span class="s">'save'</span>, <span class="k">async function</span> () {
+  <span class="k">if</span> (!<span class="k">this</span>.isModified(<span class="s">'password'</span>)) <span class="k">return</span>;
+  <span class="k">this</span>.password = <span class="k">await</span> bcrypt.hash(<span class="k">this</span>.password, <span class="n">12</span>);
+});
+
+<span class="c">// controllers/auth.controller.js</span>
+jwt.sign({ sub: user.id }, JWT_SECRET, { expiresIn: <span class="s">'1h'</span>, algorithm: <span class="s">'HS256'</span> });</pre>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">Endpoints</div>
+    <h2>Rutas en <code>/api/v1</code></h2>
+    <table>
+      <tr><th>Método</th><th>Ruta</th><th>Descripción</th></tr>
+      <tr><td><span class="pill POST">POST</span></td><td><code>/auth/register</code> · <code>/auth/login</code></td><td>Registro e inicio de sesión</td></tr>
+      <tr><td><span class="pill GET">GET</span></td><td><code>/auth/me</code></td><td>Perfil autenticado</td></tr>
+      <tr><td><span class="pill POST">POST</span> <span class="pill GET">GET</span></td><td><code>/projects</code></td><td>Crear · listar (paginado, filtro por estado)</td></tr>
+      <tr><td><span class="pill GET">GET</span> <span class="pill PUT">PUT</span> <span class="pill PATCH">PATCH</span> <span class="pill DELETE">DELETE</span></td><td><code>/projects/:id</code></td><td>Consultar · actualizar · eliminar</td></tr>
+      <tr><td><span class="pill GET">GET</span></td><td><code>/projects/:id/tasks</code></td><td>Tareas de un proyecto</td></tr>
+      <tr><td><span class="pill POST">POST</span> <span class="pill GET">GET</span></td><td><code>/tasks</code></td><td>Crear · listar (estado, prioridad, proyecto)</td></tr>
+      <tr><td><span class="pill GET">GET</span> <span class="pill PUT">PUT</span> <span class="pill PATCH">PATCH</span> <span class="pill DELETE">DELETE</span></td><td><code>/tasks/:id</code></td><td>Consultar · actualizar · eliminar</td></tr>
+    </table>
+    <p style="color:var(--muted)">Documentación interactiva en <code>/api/docs</code> (Swagger) y colección de Postman incluida.</p>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">Ejemplos</div>
+    <h2>Usando la API</h2>
+    <div class="tabs" id="exTabs">
+      <button data-k="login" class="on">Login</button><button data-k="project">Crear proyecto</button>
+      <button data-k="task">Crear tarea</button><button data-k="error">Error de validación</button><button data-k="foreign">Recurso ajeno</button>
+    </div>
+    <pre id="exCode"></pre>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">Seguridad</div>
+    <h2>Controles aplicados</h2>
+    <div class="grid">
+      <div class="card"><h3>Entrada</h3><ul class="check">
+        <li>Joi valida y normaliza todo</li><li>Campos desconocidos se descartan</li><li>Anti inyección NoSQL (sanitizeFilter)</li><li>Cuerpo JSON máx. 10 kB</li></ul></div>
+      <div class="card"><h3>Acceso</h3><ul class="check">
+        <li>JWT con algoritmo fijo</li><li>Filtro por <code>_id + owner</code></li><li>Recursos ajenos → 404</li><li>owner sale del token</li></ul></div>
+      <div class="card"><h3>Servidor</h3><ul class="check">
+        <li>Helmet (cabeceras seguras)</li><li>CORS con lista blanca</li><li>Rate limit general y en login</li><li>trust proxy tras Nginx</li></ul></div>
+      <div class="card"><h3>Operación</h3><ul class="check">
+        <li>Errores centralizados sin trazas en producción</li><li>Secretos solo en <code>.env</code></li><li>Contenedor sin root</li><li>HTTPS + HSTS en Nginx</li></ul></div>
+    </div>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">Calidad</div>
+    <h2>Pruebas automatizadas</h2>
+    <p class="lead">28 pruebas de integración con Jest + Supertest sobre una MongoDB real: todas pasan.</p>
+    <div class="grid">
+      <div class="card"><h3>Autenticación</h3><p>Registro, hash, login, credenciales inválidas, token falso, perfil.</p></div>
+      <div class="card"><h3>CRUD</h3><p>Crear, listar, filtrar, paginar, actualizar (PUT/PATCH) y eliminar en cascada.</p></div>
+      <div class="card"><h3>Validación</h3><p>Campos obligatorios, enums, fechas, ids, JSON mal formado, tamaño, inyección.</p></div>
+      <div class="card"><h3>Aislamiento</h3><p>Un usuario no puede ver, modificar, borrar ni crear tareas en proyectos de otro.</p></div>
+    </div>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">Puesta en marcha</div>
+    <h2>Ejecutar el proyecto</h2>
+    <div class="grid">
+      <div><h3>Local</h3><pre>npm install
+cp .env.example .env   <span class="c"># MONGODB_URI, JWT_SECRET</span>
+npm run dev
+npm run seed           <span class="c"># datos demo</span>
+npm test</pre></div>
+      <div><h3>VPS (Docker Compose)</h3><pre>cp .env.example .env  <span class="c"># + DOMAIN, email</span>
+./deploy/init-letsencrypt.sh
+curl https://$DOMAIN/api/v1/health</pre>
+      <p style="color:var(--muted);font-size:15px">Internet → Nginx :443 (Let's Encrypt) → API :3000 (red interna) → MongoDB Atlas</p></div>
+    </div>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">Despliegue</div>
+    <h2>Estado del despliegue</h2>
+    <div class="status" style="border-color:var(--accent2);background:#11281f">
+      <h3 style="color:var(--accent2)">✅ Desplegado y verificado por HTTPS (1 dic 2026)</h3>
+      <p>URL base: <code>https://148-113-146-80.sslip.io/api/v1</code> · Swagger: <code>https://148-113-146-80.sslip.io/api/docs</code></p>
+      <ul class="check">
+        <li>Certificado Let's Encrypt válido hasta el 1 mar 2027, con renovación automática</li>
+        <li>HTTP redirige a HTTPS (301) y se envía HSTS</li>
+        <li>La API (puerto 3000) no está expuesta: solo Nginx en 80/443</li>
+        <li>Colección de Postman: 29 solicitudes y 32 verificaciones, todas correctas contra producción</li>
+      </ul>
+      <p style="font-size:14px">Dominio temporal gratuito <b>sslip.io</b> (resuelve a la IP de la VPS). Base de datos: MongoDB en contenedor en la VPS hasta configurar la URI de MongoDB Atlas en el <code>.env</code>.</p>
+    </div>
+  </section>
+
+</div>
+
+<nav class="bar" aria-label="Navegación de diapositivas">
+  <button id="prev" aria-label="Anterior">‹</button>
+  <button id="next" aria-label="Siguiente">›</button>
+  <div class="progress" aria-hidden="true"><div id="prog"></div></div>
+  <div class="dots" id="dots"></div>
+  <div class="counter" id="counter"></div>
+</nav>
+
+<script>
+(function () {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const dots = document.getElementById('dots');
+  let i = 0;
+
+  slides.forEach((_, n) => {
+    const d = document.createElement('span');
+    d.title = 'Diapositiva ' + (n + 1);
+    d.onclick = () => go(n);
+    dots.appendChild(d);
+  });
+
+  function go(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => { s.classList.toggle('active', k === i); s.classList.toggle('prev', k < i); });
+    dots.querySelectorAll('span').forEach((d, k) => d.classList.toggle('on', k === i));
+    document.getElementById('prog').style.width = ((i + 1) / slides.length * 100) + '%';
+    document.getElementById('counter').textContent = (i + 1) + ' / ' + slides.length;
+    document.getElementById('prev').disabled = i === 0;
+    document.getElementById('next').disabled = i === slides.length - 1;
+    try { history.replaceState(null, '', '#' + (i + 1)); } catch (e) {}
+  }
+
+  document.getElementById('prev').onclick = () => go(i - 1);
+  document.getElementById('next').onclick = () => go(i + 1);
+  document.addEventListener('keydown', (e) => {
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(i + 1); }
+    else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(i - 1); }
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(slides.length - 1);
+  });
+  let x0 = null;
+  document.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) > 50) go(i + (dx < 0 ? 1 : -1));
+    x0 = null;
+  });
+
+  // Flujo MVC interactivo
+  const flowText = [
+    '<b>Ruta</b> (routes/index.js): asocia método y URL, por ejemplo <code>PATCH /api/v1/tasks/:id</code>, con su cadena de middleware y controlador.',
+    '<b>Auth JWT</b> (middleware/auth.js): lee el token Bearer, verifica firma y expiración y carga el usuario en <code>req.user</code>. Sin token válido → 401.',
+    '<b>Validación</b> (middleware/validate.js + Joi): comprueba tipos, longitudes y valores permitidos, normaliza y descarta campos desconocidos. Si falla → 400 con detalle por campo.',
+    '<b>Controlador</b> (controllers/): aplica la lógica. Busca el recurso por <code>_id + owner</code>, así un recurso ajeno responde 404.',
+    '<b>Modelo</b> (models/): esquema Mongoose que define campos, valores por defecto, enums y fechas automáticas; guarda en MongoDB Atlas.',
+    '<b>Respuesta</b>: JSON uniforme <code>{ success, data }</code>. Cualquier error pasa por el manejador central y sale como <code>{ success:false, message, errors }</code>.'
+  ];
+  const steps = document.querySelectorAll('#flow .step');
+  function pick(n) {
+    steps.forEach((s, k) => s.classList.toggle('on', k === n));
+    document.getElementById('flowText').innerHTML = flowText[n];
+  }
+  steps.forEach((s) => s.onclick = () => pick(+s.dataset.i));
+  pick(0);
+
+  // Ejemplos
+  const ex = {
+    login: '<span class="k">POST</span> /api/v1/auth/login\n{ <span class="s">"email"</span>: <span class="s">"ana@example.com"</span>, <span class="s">"password"</span>: <span class="s">"Secreta123"</span> }\n\n<span class="c">← 200 OK</span>\n{ <span class="s">"success"</span>: <span class="n">true</span>,\n  <span class="s">"data"</span>: { <span class="s">"user"</span>: { <span class="s">"id"</span>: <span class="s">"665f…"</span>, <span class="s">"nombre"</span>: <span class="s">"Ana"</span>, <span class="s">"email"</span>: <span class="s">"ana@example.com"</span> },\n            <span class="s">"token"</span>: <span class="s">"eyJhbGciOiJIUzI1NiIs…"</span> } }',
+    project: '<span class="k">POST</span> /api/v1/projects\nAuthorization: Bearer eyJhbGci…\n{ <span class="s">"nombre"</span>: <span class="s">"Sitio web"</span>, <span class="s">"descripcion"</span>: <span class="s">"Rediseño"</span> }\n\n<span class="c">← 201 Created</span>\n{ <span class="s">"success"</span>: <span class="n">true</span>,\n  <span class="s">"data"</span>: { <span class="s">"id"</span>: <span class="s">"6660…"</span>, <span class="s">"nombre"</span>: <span class="s">"Sitio web"</span>, <span class="s">"estado"</span>: <span class="s">"activo"</span>,\n            <span class="s">"owner"</span>: <span class="s">"665f…"</span>, <span class="s">"createdAt"</span>: <span class="s">"2026-12-01T03:00:00.000Z"</span> } }',
+    task: '<span class="k">POST</span> /api/v1/tasks\n{ <span class="s">"titulo"</span>: <span class="s">"Diseñar portada"</span>, <span class="s">"prioridad"</span>: <span class="s">"alta"</span>,\n  <span class="s">"fechaLimite"</span>: <span class="s">"2026-12-31"</span>, <span class="s">"project"</span>: <span class="s">"6660…"</span> }\n\n<span class="c">← 201 Created</span>\n{ <span class="s">"success"</span>: <span class="n">true</span>,\n  <span class="s">"data"</span>: { <span class="s">"titulo"</span>: <span class="s">"Diseñar portada"</span>, <span class="s">"estado"</span>: <span class="s">"pendiente"</span>, <span class="s">"prioridad"</span>: <span class="s">"alta"</span>,\n            <span class="s">"fechaLimite"</span>: <span class="s">"2026-12-31T00:00:00.000Z"</span>, <span class="s">"project"</span>: <span class="s">"6660…"</span> } }',
+    error: '<span class="k">POST</span> /api/v1/tasks\n{ <span class="s">"titulo"</span>: <span class="s">""</span>, <span class="s">"prioridad"</span>: <span class="s">"urgente"</span> }\n\n<span class="c">← 400 Bad Request</span>\n{ <span class="s">"success"</span>: <span class="n">false</span>, <span class="s">"message"</span>: <span class="s">"Datos de entrada inválidos"</span>,\n  <span class="s">"errors"</span>: [ { <span class="s">"campo"</span>: <span class="s">"titulo"</span>, <span class="s">"mensaje"</span>: <span class="s">"\\"titulo\\" is not allowed to be empty"</span> },\n              { <span class="s">"campo"</span>: <span class="s">"prioridad"</span>, <span class="s">"mensaje"</span>: <span class="s">"\\"prioridad\\" must be one of [baja, media, alta]"</span> },\n              { <span class="s">"campo"</span>: <span class="s">"project"</span>, <span class="s">"mensaje"</span>: <span class="s">"\\"project\\" is required"</span> } ] }',
+    foreign: '<span class="c"># El usuario B intenta borrar un proyecto del usuario A</span>\n<span class="k">DELETE</span> /api/v1/projects/6660…\nAuthorization: Bearer &lt;token de B&gt;\n\n<span class="c">← 404 Not Found</span>\n{ <span class="s">"success"</span>: <span class="n">false</span>, <span class="s">"message"</span>: <span class="s">"Proyecto no encontrado"</span> }\n\n<span class="c"># No se revela si el recurso existe: para B, simplemente no está.</span>'
+  };
+  const btns = document.querySelectorAll('#exTabs button');
+  function showEx(k) {
+    btns.forEach((b) => b.classList.toggle('on', b.dataset.k === k));
+    document.getElementById('exCode').innerHTML = ex[k];
+  }
+  btns.forEach((b) => b.onclick = () => showEx(b.dataset.k));
+  showEx('login');
+
+  const start = parseInt((location.hash || '').slice(1), 10);
+  go(isNaN(start) ? 0 : start - 1);
+})();
+</script>
+</body>
+</html>

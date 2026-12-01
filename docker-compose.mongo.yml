@@ -1,0 +1,17 @@
+# OPCIONAL: MongoDB dentro de la VPS, solo mientras no se configure MongoDB Atlas.
+# Uso:  docker compose -f docker-compose.yml -f docker-compose.mongo.yml up -d
+# con   MONGODB_URI=mongodb://mongo:27017/api_tareas  en el .env.
+# Para pasar a Atlas: cambia MONGODB_URI en .env y levanta solo con docker-compose.yml.
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    # Sin "ports": solo accesible desde la red interna de Docker.
+    volumes:
+      - mongo_data:/data/db
+
+  api:
+    depends_on: [mongo]
+
+volumes:
+  mongo_data:

@@ -1,0 +1,9 @@
+node_modules
+.env
+.env.*
+.git
+tests
+coverage
+deploy
+presentacion.html
+*.log

@@ -1,0 +1,150 @@
+{
+  "info": {
+    "name": "API Proyectos y Tareas - Pruebas automáticas",
+    "description": "Ejecuta con el Collection Runner (Run collection) en orden. Crea dos usuarios aleatorios (A y B) y verifica autenticación, CRUD, validaciones y aislamiento entre usuarios. Selecciona antes el entorno Local o Producción.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    { "listen": "prerequest", "script": { "exec": [
+      "if (!pm.collectionVariables.get('runId')) {",
+      "  pm.collectionVariables.set('runId', Date.now().toString(36));",
+      "}"
+    ] } }
+  ],
+  "variable": [
+    { "key": "runId", "value": "" }, { "key": "tokenA", "value": "" }, { "key": "tokenB", "value": "" },
+    { "key": "projectA", "value": "" }, { "key": "taskA", "value": "" }
+  ],
+  "item": [
+    { "name": "00 Salud", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('200 y BD conectada', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.db).to.eql('up'); });",
+      "pm.test('Cabeceras de seguridad (Helmet)', () => { pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'); pm.expect(pm.response.headers.has('X-Powered-By')).to.be.false; });"
+    ] } }], "request": { "method": "GET", "url": "{{baseUrl}}/health" } },
+
+    { "name": "01 Registro A", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('201', () => pm.response.to.have.status(201));",
+      "const d = pm.response.json().data;",
+      "pm.test('Devuelve token y no la contraseña', () => { pm.expect(d.token).to.be.a('string'); pm.expect(d.user.password).to.be.undefined; });",
+      "pm.test('Email normalizado a minúsculas', () => pm.expect(d.user.email).to.eql(d.user.email.toLowerCase()));",
+      "pm.collectionVariables.set('tokenA', d.token);"
+    ] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/register",
+      "body": { "mode": "raw", "raw": "{ \"nombre\": \"Usuario A\", \"email\": \"A_{{runId}}@Example.com\", \"password\": \"Secreta123\" }" } } },
+
+    { "name": "02 Registro duplicado → 409", "event": [{ "listen": "test", "script": { "exec": ["pm.test('409', () => pm.response.to.have.status(409));"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/register",
+      "body": { "mode": "raw", "raw": "{ \"nombre\": \"Usuario A\", \"email\": \"a_{{runId}}@example.com\", \"password\": \"Secreta123\" }" } } },
+
+    { "name": "03 Registro inválido → 400", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('400 con errores por campo', () => { pm.response.to.have.status(400); const c = pm.response.json().errors.map(e => e.campo); pm.expect(c).to.include.members(['nombre','email','password']); });"
+    ] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/register",
+      "body": { "mode": "raw", "raw": "{ \"nombre\": \"A\", \"email\": \"no-es-correo\", \"password\": \"corta\" }" } } },
+
+    { "name": "04 Login correcto", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('200 y token', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.token).to.be.a('string'); });",
+      "pm.collectionVariables.set('tokenA', pm.response.json().data.token);"
+    ] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/login",
+      "body": { "mode": "raw", "raw": "{ \"email\": \"a_{{runId}}@example.com\", \"password\": \"Secreta123\" }" } } },
+
+    { "name": "05 Login incorrecto → 401", "event": [{ "listen": "test", "script": { "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/login",
+      "body": { "mode": "raw", "raw": "{ \"email\": \"a_{{runId}}@example.com\", \"password\": \"Incorrecta1\" }" } } },
+
+    { "name": "06 Inyección NoSQL en login → 400", "event": [{ "listen": "test", "script": { "exec": ["pm.test('400', () => pm.response.to.have.status(400));"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/login",
+      "body": { "mode": "raw", "raw": "{ \"email\": { \"$ne\": null }, \"password\": { \"$ne\": null } }" } } },
+
+    { "name": "07 Perfil sin token → 401", "event": [{ "listen": "test", "script": { "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] } }],
+      "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" } },
+
+    { "name": "08 Perfil con token", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('200 y email de A', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.user.email).to.eql('a_' + pm.collectionVariables.get('runId') + '@example.com'); });"
+    ] } }], "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/auth/me" } },
+
+    { "name": "09 Crear proyecto A", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('201 y estado por defecto activo', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().data.estado).to.eql('activo'); });",
+      "pm.collectionVariables.set('projectA', pm.response.json().data.id);"
+    ] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/projects",
+      "body": { "mode": "raw", "raw": "{ \"nombre\": \"Proyecto de A\", \"descripcion\": \"Prueba Postman\" }" } } },
+
+    { "name": "10 Proyecto inválido → 400", "event": [{ "listen": "test", "script": { "exec": ["pm.test('400', () => pm.response.to.have.status(400));"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/projects",
+      "body": { "mode": "raw", "raw": "{ \"estado\": \"raro\" }" } } },
+
+    { "name": "11 Listar proyectos A", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('200 y 1 proyecto', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.total).to.eql(1); });"
+    ] } }], "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/projects" } },
+
+    { "name": "12 PATCH proyecto", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('200 y estado pausado', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.estado).to.eql('pausado'); });"
+    ] } }], "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/projects/{{projectA}}",
+      "body": { "mode": "raw", "raw": "{ \"estado\": \"pausado\" }" } } },
+
+    { "name": "13 PUT proyecto", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('200 y nombre actualizado', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.nombre).to.eql('Proyecto de A v2'); });"
+    ] } }], "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/projects/{{projectA}}",
+      "body": { "mode": "raw", "raw": "{ \"nombre\": \"Proyecto de A v2\", \"descripcion\": \"Actualizado\", \"estado\": \"activo\" }" } } },
+
+    { "name": "14 Crear tarea A", "event": [{ "listen": "test", "script": { "exec": [
+      "const d = pm.response.json().data;",
+      "pm.test('201, pendiente y fecha ISO', () => { pm.response.to.have.status(201); pm.expect(d.estado).to.eql('pendiente'); pm.expect(d.fechaLimite).to.eql('2026-12-31T00:00:00.000Z'); });",
+      "pm.collectionVariables.set('taskA', d.id);"
+    ] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/tasks",
+      "body": { "mode": "raw", "raw": "{ \"titulo\": \"Tarea de A\", \"prioridad\": \"alta\", \"fechaLimite\": \"2026-12-31\", \"project\": \"{{projectA}}\" }" } } },
+
+    { "name": "15 Tarea inválida → 400", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('400 con campos', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().errors.map(e => e.campo)).to.include.members(['titulo','prioridad','project']); });"
+    ] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/tasks",
+      "body": { "mode": "raw", "raw": "{ \"titulo\": \"\", \"prioridad\": \"urgente\" }" } } },
+
+    { "name": "16 Tareas por proyecto", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('200 y 1 tarea', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.total).to.eql(1); });"
+    ] } }], "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/projects/{{projectA}}/tasks" } },
+
+    { "name": "17 Filtrar tareas por prioridad", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('Todas son de prioridad alta', () => pm.response.json().data.items.forEach(t => pm.expect(t.prioridad).to.eql('alta')));"
+    ] } }], "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/tasks?prioridad=alta" } },
+
+    { "name": "18 PATCH tarea", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('200 y completada', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.estado).to.eql('completada'); });"
+    ] } }], "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/tasks/{{taskA}}",
+      "body": { "mode": "raw", "raw": "{ \"estado\": \"completada\" }" } } },
+
+    { "name": "19 Registro B", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('201', () => pm.response.to.have.status(201));",
+      "pm.collectionVariables.set('tokenB', pm.response.json().data.token);"
+    ] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/register",
+      "body": { "mode": "raw", "raw": "{ \"nombre\": \"Usuario B\", \"email\": \"b_{{runId}}@example.com\", \"password\": \"Secreta123\" }" } } },
+
+    { "name": "20 B no ve proyectos de A", "event": [{ "listen": "test", "script": { "exec": ["pm.test('Lista vacía', () => pm.expect(pm.response.json().data.total).to.eql(0));"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenB}}" }], "url": "{{baseUrl}}/projects" } },
+
+    { "name": "21 B consulta proyecto de A → 404", "event": [{ "listen": "test", "script": { "exec": ["pm.test('404', () => pm.response.to.have.status(404));"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenB}}" }], "url": "{{baseUrl}}/projects/{{projectA}}" } },
+
+    { "name": "22 B modifica tarea de A → 404", "event": [{ "listen": "test", "script": { "exec": ["pm.test('404', () => pm.response.to.have.status(404));"] } }],
+      "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{tokenB}}" }], "url": "{{baseUrl}}/tasks/{{taskA}}",
+      "body": { "mode": "raw", "raw": "{ \"titulo\": \"hackeada\" }" } } },
+
+    { "name": "23 B borra proyecto de A → 404", "event": [{ "listen": "test", "script": { "exec": ["pm.test('404', () => pm.response.to.have.status(404));"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{tokenB}}" }], "url": "{{baseUrl}}/projects/{{projectA}}" } },
+
+    { "name": "24 B crea tarea en proyecto de A → 404", "event": [{ "listen": "test", "script": { "exec": ["pm.test('404', () => pm.response.to.have.status(404));"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{tokenB}}" }], "url": "{{baseUrl}}/tasks",
+      "body": { "mode": "raw", "raw": "{ \"titulo\": \"intrusa\", \"project\": \"{{projectA}}\" }" } } },
+
+    { "name": "25 Datos de A intactos", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('Título sin cambios', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.titulo).to.eql('Tarea de A'); });"
+    ] } }], "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/tasks/{{taskA}}" } },
+
+    { "name": "26 Eliminar tarea A", "event": [{ "listen": "test", "script": { "exec": ["pm.test('204', () => pm.response.to.have.status(204));"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/tasks/{{taskA}}" } },
+
+    { "name": "27 Eliminar proyecto A", "event": [{ "listen": "test", "script": { "exec": ["pm.test('204', () => pm.response.to.have.status(204));"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/projects/{{projectA}}" } },
+
+    { "name": "28 Proyecto eliminado → 404", "event": [{ "listen": "test", "script": { "exec": [
+      "pm.test('404', () => pm.response.to.have.status(404));",
+      "pm.collectionVariables.set('runId', '');"
+    ] } }], "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/projects/{{projectA}}" } }
+  ]
+}
