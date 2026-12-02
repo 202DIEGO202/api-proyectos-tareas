@@ -41,6 +41,14 @@ async function registrar(email, nombre = 'Usuario') {
 }
 const bearer = (t) => ({ Authorization: `Bearer ${t}` });
 
+// Registra un usuario, lo promueve a admin en la BD (como hace scripts/crear-admin.js) y hace login.
+async function registrarAdmin(email) {
+  await registrar(email, 'Admin');
+  await User.updateOne({ email }, { rol: 'admin' });
+  const res = await api.post(`${base}/auth/login`).send({ email, password: 'Secreta123' });
+  return res.body.data.token;
+}
+
 describe('Salud y rutas', () => {
   test('GET /health responde ok', async () => {
     const res = await api.get(`${base}/health`);
@@ -113,12 +121,33 @@ describe('Registro y autenticación', () => {
     expect(res.body.data.user.email).toBe('perfil@example.com');
     expect(res.body.data.user.password).toBeUndefined();
   });
+  test('el registro siempre crea rol "user" aunque se envíe rol admin', async () => {
+    const res = await api.post(`${base}/auth/register`).send({ nombre: 'Pícaro', email: 'picaro@example.com', password: 'Secreta123', rol: 'admin' });
+    expect(res.status).toBe(201);
+    expect(res.body.data.user.rol).toBe('user');
+  });
+  test('el JWT incluye id, rol y caducidad', async () => {
+    const res = await api.post(`${base}/auth/login`).send({ email: 'ana@example.com', password: 'Secreta123' });
+    const payload = JSON.parse(Buffer.from(res.body.data.token.split('.')[1], 'base64url').toString());
+    expect(payload.sub).toBeDefined();
+    expect(payload.rol).toBe('user');
+    expect(payload.exp - payload.iat).toBe(3600); // JWT_EXPIRES_IN=1h
+  });
 });
 
 describe('CRUD de proyectos y tareas', () => {
-  let token; let projectId; let taskId;
+  let token; let adminToken; let projectId; let taskId;
 
-  beforeAll(async () => { ({ token } = await registrar('crud@example.com')); });
+  beforeAll(async () => {
+    ({ token } = await registrar('crud@example.com'));
+    adminToken = await registrarAdmin('admin-crud@example.com');
+  });
+
+  test('crear sin token → 401', async () => {
+    const res = await api.post(`${base}/projects`).send({ nombre: 'Sin token' });
+    expect(res.status).toBe(401);
+    expect(res.body.success).toBe(false);
+  });
 
   test('crear proyecto', async () => {
     const res = await api.post(`${base}/projects`).set(bearer(token)).send({ nombre: 'Web', descripcion: 'Sitio', owner: '000000000000000000000000' });
@@ -183,13 +212,28 @@ describe('CRUD de proyectos y tareas', () => {
     expect((await api.get(`${base}/tasks/${taskId}`).set(bearer(token))).body.data.titulo).toBe('Portada');
     const p = await api.patch(`${base}/tasks/${taskId}`).set(bearer(token)).send({ estado: 'completada' });
     expect(p.body.data.estado).toBe('completada');
-    expect((await api.delete(`${base}/tasks/${taskId}`).set(bearer(token))).status).toBe(204);
+  });
+  test('eliminar sin token → 401, usuario normal → 403, admin → 200', async () => {
+    expect((await api.delete(`${base}/tasks/${taskId}`)).status).toBe(401);
+    const normal = await api.delete(`${base}/tasks/${taskId}`).set(bearer(token));
+    expect(normal.status).toBe(403);
+    expect(normal.body.message).toMatch(/admin/);
+    const admin = await api.delete(`${base}/tasks/${taskId}`).set(bearer(adminToken));
+    expect(admin.status).toBe(200);
+    expect(admin.body.data.message).toBe('Tarea eliminada');
     expect((await api.get(`${base}/tasks/${taskId}`).set(bearer(token))).status).toBe(404);
   });
-  test('eliminar proyecto borra sus tareas', async () => {
-    expect((await api.delete(`${base}/projects/${projectId}`).set(bearer(token))).status).toBe(204);
+  test('admin elimina un proyecto ajeno y sus tareas en cascada', async () => {
+    expect((await api.delete(`${base}/projects/${projectId}`).set(bearer(token))).status).toBe(403);
+    const res = await api.delete(`${base}/projects/${projectId}`).set(bearer(adminToken));
+    expect(res.status).toBe(200);
+    expect(res.body.data.tareasEliminadas).toBe(1);
     expect((await api.get(`${base}/projects/${projectId}`).set(bearer(token))).status).toBe(404);
     expect((await api.get(`${base}/tasks`).set(bearer(token))).body.data.total).toBe(0);
+  });
+  test('admin: eliminar algo inexistente → 404', async () => {
+    const id = new mongoose.Types.ObjectId().toString();
+    expect((await api.delete(`${base}/projects/${id}`).set(bearer(adminToken))).status).toBe(404);
   });
 });
 
@@ -207,14 +251,14 @@ describe('Aislamiento entre usuarios', () => {
     expect((await api.get(`${base}/projects`).set(bearer(b))).body.data.total).toBe(0);
     expect((await api.get(`${base}/tasks`).set(bearer(b))).body.data.total).toBe(0);
   });
-  test('B recibe 404 al consultar, modificar o borrar recursos de A', async () => {
+  test('B recibe 404 al consultar o modificar recursos de A, y 403 al intentar borrarlos', async () => {
     expect((await api.get(`${base}/projects/${projectA}`).set(bearer(b))).status).toBe(404);
     expect((await api.patch(`${base}/projects/${projectA}`).set(bearer(b)).send({ nombre: 'hack' })).status).toBe(404);
-    expect((await api.delete(`${base}/projects/${projectA}`).set(bearer(b))).status).toBe(404);
+    expect((await api.delete(`${base}/projects/${projectA}`).set(bearer(b))).status).toBe(403);
     expect((await api.get(`${base}/projects/${projectA}/tasks`).set(bearer(b))).status).toBe(404);
     expect((await api.get(`${base}/tasks/${taskA}`).set(bearer(b))).status).toBe(404);
     expect((await api.put(`${base}/tasks/${taskA}`).set(bearer(b)).send({ titulo: 'hack' })).status).toBe(404);
-    expect((await api.delete(`${base}/tasks/${taskA}`).set(bearer(b))).status).toBe(404);
+    expect((await api.delete(`${base}/tasks/${taskA}`).set(bearer(b))).status).toBe(403);
   });
   test('B no puede crear tareas en el proyecto de A ni mover la suya allí', async () => {
     expect((await api.post(`${base}/tasks`).set(bearer(b)).send({ titulo: 'intrusa', project: projectA })).status).toBe(404);

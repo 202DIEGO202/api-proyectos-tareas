@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "API Proyectos y Tareas - Pruebas automáticas",
-    "description": "Ejecuta con el Collection Runner (Run collection) en orden. Crea dos usuarios aleatorios (A y B) y verifica autenticación, CRUD, validaciones y aislamiento entre usuarios. Selecciona antes el entorno Local o Producción.",
+    "description": "Ejecuta con Run collection en orden. Crea usuarios aleatorios A y B y verifica auth, JWT, CRUD, validación (Zod), 401/403/404 y aislamiento. Requiere un admin: completa adminEmail y adminPassword en el entorno.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -39,6 +39,10 @@
     },
     {
       "key": "taskA",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
       "value": ""
     }
   ],
@@ -663,13 +667,13 @@
       }
     },
     {
-      "name": "23 B borra proyecto de A → 404",
+      "name": "23 B borra proyecto de A → 403",
       "event": [
         {
           "listen": "test",
           "script": {
             "exec": [
-              "pm.test('404', () => pm.response.to.have.status(404));"
+              "pm.test('403', () => pm.response.to.have.status(403));"
             ]
           }
         }
@@ -740,13 +744,40 @@
       }
     },
     {
-      "name": "26 Eliminar tarea A",
+      "name": "26 Crear sin token → 401",
       "event": [
         {
           "listen": "test",
           "script": {
             "exec": [
-              "pm.test('204', () => pm.response.to.have.status(204));"
+              "pm.test('401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/projects",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"nombre\": \"Sin token\" }"
+        }
+      }
+    },
+    {
+      "name": "27 A (usuario normal) elimina su tarea → 403",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('403', () => pm.response.to.have.status(403));"
             ]
           }
         }
@@ -763,13 +794,58 @@
       }
     },
     {
-      "name": "27 Eliminar proyecto A",
+      "name": "28 Eliminar sin token → 401",
       "event": [
         {
           "listen": "test",
           "script": {
             "exec": [
-              "pm.test('204', () => pm.response.to.have.status(204));"
+              "pm.test('401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/tasks/{{taskA}}"
+      }
+    },
+    {
+      "name": "29 Login admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 y rol admin', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.user.rol).to.eql('admin'); });",
+              "pm.collectionVariables.set('adminToken', pm.response.json().data.token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\" }"
+        }
+      }
+    },
+    {
+      "name": "30 Admin elimina tarea de A → 200",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 y mensaje', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.message).to.eql('Tarea eliminada'); });"
             ]
           }
         }
@@ -779,14 +855,37 @@
         "header": [
           {
             "key": "Authorization",
-            "value": "Bearer {{tokenA}}"
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks/{{taskA}}"
+      }
+    },
+    {
+      "name": "31 Admin elimina proyecto de A → 200",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
           }
         ],
         "url": "{{baseUrl}}/projects/{{projectA}}"
       }
     },
     {
-      "name": "28 Proyecto eliminado → 404",
+      "name": "32 Proyecto eliminado → 404",
       "event": [
         {
           "listen": "test",

@@ -8,6 +8,9 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 120 },
     // select:false -> nunca se lee de la BD salvo que se pida explícitamente.
     password: { type: String, required: true, select: false },
+    // Rol para autorización. El registro público siempre crea "user";
+    // un admin se asigna con scripts/crear-admin.js, nunca desde la API.
+    rol: { type: String, enum: ['user', 'admin'], default: 'user' },
   },
   { timestamps: true } // createdAt / updatedAt
 );

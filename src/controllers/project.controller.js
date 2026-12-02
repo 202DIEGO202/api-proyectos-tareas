@@ -38,10 +38,12 @@ exports.update = async (req, res) => {
   ok(res, project);
 };
 
+// Solo llega aquí un admin (middleware authorize): puede eliminar cualquier proyecto.
 exports.remove = async (req, res) => {
-  const project = await findOwned(req.valid.params.id, req.user._id);
+  const project = await Project.findById(req.valid.params.id);
+  if (!project) throw new ApiError(404, 'Proyecto no encontrado');
   // Borrado en cascada: las tareas no tienen sentido sin su proyecto.
-  await Task.deleteMany({ project: project._id, owner: req.user._id });
+  const { deletedCount } = await Task.deleteMany({ project: project._id });
   await project.deleteOne();
-  res.status(204).end();
+  ok(res, { message: 'Proyecto eliminado', id: project.id, tareasEliminadas: deletedCount });
 };

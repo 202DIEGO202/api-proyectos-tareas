@@ -3,127 +3,877 @@
   "info": {
     "title": "API de Proyectos y Tareas",
     "version": "1.0.0",
-    "description": "API REST con Node.js, Express y MongoDB. Autenticación con JWT (Bearer). Cada usuario solo accede a sus propios proyectos y tareas."
+    "description": "API REST con Node.js, Express y MongoDB. Autenticación con JWT (Bearer, caduca en 1 h). Validación con Zod. Cada usuario solo accede a sus propios proyectos y tareas; eliminar requiere rol admin."
   },
-  "servers": [{ "url": "/api/v1", "description": "Servidor actual" }],
-  "tags": [{ "name": "Auth" }, { "name": "Proyectos" }, { "name": "Tareas" }, { "name": "Salud" }],
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "Servidor actual"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Auth"
+    },
+    {
+      "name": "Proyectos"
+    },
+    {
+      "name": "Tareas"
+    },
+    {
+      "name": "Salud"
+    }
+  ],
   "components": {
-    "securitySchemes": { "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" } },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
     "parameters": {
-      "id": { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[a-f0-9]{24}$" } },
-      "page": { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-      "limit": { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } },
-      "estadoTarea": { "name": "estado", "in": "query", "schema": { "type": "string", "enum": ["pendiente", "en_progreso", "completada"] } },
-      "prioridad": { "name": "prioridad", "in": "query", "schema": { "type": "string", "enum": ["baja", "media", "alta"] } }
+      "id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        }
+      },
+      "page": {
+        "name": "page",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      "limit": {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        }
+      },
+      "estadoTarea": {
+        "name": "estado",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "pendiente",
+            "en_progreso",
+            "completada"
+          ]
+        }
+      },
+      "prioridad": {
+        "name": "prioridad",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "baja",
+            "media",
+            "alta"
+          ]
+        }
+      }
     },
     "schemas": {
       "User": {
         "type": "object",
         "properties": {
-          "id": { "type": "string" }, "nombre": { "type": "string" }, "email": { "type": "string", "format": "email" },
-          "createdAt": { "type": "string", "format": "date-time" }, "updatedAt": { "type": "string", "format": "date-time" }
+          "id": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rol": {
+            "type": "string",
+            "enum": [
+              "user",
+              "admin"
+            ]
+          }
         }
       },
       "Project": {
         "type": "object",
         "properties": {
-          "id": { "type": "string" }, "nombre": { "type": "string" }, "descripcion": { "type": "string" },
-          "estado": { "type": "string", "enum": ["activo", "pausado", "completado", "archivado"] },
-          "owner": { "type": "string" },
-          "createdAt": { "type": "string", "format": "date-time" }, "updatedAt": { "type": "string", "format": "date-time" }
+          "id": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "activo",
+              "pausado",
+              "completado",
+              "archivado"
+            ]
+          },
+          "owner": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
       },
       "ProjectInput": {
         "type": "object",
         "properties": {
-          "nombre": { "type": "string", "maxLength": 120 }, "descripcion": { "type": "string", "maxLength": 2000 },
-          "estado": { "type": "string", "enum": ["activo", "pausado", "completado", "archivado"] }
+          "nombre": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "descripcion": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "activo",
+              "pausado",
+              "completado",
+              "archivado"
+            ]
+          }
         },
-        "example": { "nombre": "Sitio web", "descripcion": "Rediseño del sitio", "estado": "activo" }
+        "example": {
+          "nombre": "Sitio web",
+          "descripcion": "Rediseño del sitio",
+          "estado": "activo"
+        }
       },
       "Task": {
         "type": "object",
         "properties": {
-          "id": { "type": "string" }, "titulo": { "type": "string" }, "descripcion": { "type": "string" },
-          "estado": { "type": "string", "enum": ["pendiente", "en_progreso", "completada"] },
-          "prioridad": { "type": "string", "enum": ["baja", "media", "alta"] },
-          "fechaLimite": { "type": "string", "format": "date-time", "nullable": true },
-          "project": { "type": "string" }, "owner": { "type": "string" },
-          "createdAt": { "type": "string", "format": "date-time" }, "updatedAt": { "type": "string", "format": "date-time" }
+          "id": {
+            "type": "string"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "pendiente",
+              "en_progreso",
+              "completada"
+            ]
+          },
+          "prioridad": {
+            "type": "string",
+            "enum": [
+              "baja",
+              "media",
+              "alta"
+            ]
+          },
+          "fechaLimite": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "project": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
       },
       "TaskInput": {
         "type": "object",
         "properties": {
-          "titulo": { "type": "string", "maxLength": 150 }, "descripcion": { "type": "string" },
-          "estado": { "type": "string", "enum": ["pendiente", "en_progreso", "completada"] },
-          "prioridad": { "type": "string", "enum": ["baja", "media", "alta"] },
-          "fechaLimite": { "type": "string", "format": "date-time", "nullable": true },
-          "project": { "type": "string", "description": "Id de un proyecto propio" }
+          "titulo": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "pendiente",
+              "en_progreso",
+              "completada"
+            ]
+          },
+          "prioridad": {
+            "type": "string",
+            "enum": [
+              "baja",
+              "media",
+              "alta"
+            ]
+          },
+          "fechaLimite": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "project": {
+            "type": "string",
+            "description": "Id de un proyecto propio"
+          }
         },
-        "example": { "titulo": "Diseñar portada", "prioridad": "alta", "fechaLimite": "2026-12-31T00:00:00.000Z", "project": "665f1c2e9b1d4a0012345678" }
+        "example": {
+          "titulo": "Diseñar portada",
+          "prioridad": "alta",
+          "fechaLimite": "2026-12-31T00:00:00.000Z",
+          "project": "665f1c2e9b1d4a0012345678"
+        }
       },
       "Error": {
         "type": "object",
         "properties": {
-          "success": { "type": "boolean", "example": false }, "message": { "type": "string" },
-          "errors": { "type": "array", "items": { "type": "object", "properties": { "campo": { "type": "string" }, "mensaje": { "type": "string" } } } }
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "message": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "campo": {
+                  "type": "string"
+                },
+                "mensaje": {
+                  "type": "string"
+                }
+              }
+            }
+          }
         }
       },
       "AuthResponse": {
         "type": "object",
-        "properties": { "success": { "type": "boolean" }, "data": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/User" }, "token": { "type": "string" } } } }
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "user": {
+                "$ref": "#/components/schemas/User"
+              },
+              "token": {
+                "type": "string"
+              }
+            }
+          }
+        }
       }
     },
     "responses": {
-      "BadRequest": { "description": "Datos inválidos", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-      "Unauthorized": { "description": "Sin token o token inválido", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-      "NotFound": { "description": "No existe o pertenece a otro usuario", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-      "NoContent": { "description": "Eliminado" }
+      "BadRequest": {
+        "description": "Datos inválidos",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Sin token o token inválido",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "No existe o pertenece a otro usuario",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Token válido pero sin rol admin",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
     }
   },
-  "security": [{ "bearerAuth": [] }],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
   "paths": {
-    "/health": { "get": { "tags": ["Salud"], "security": [], "summary": "Estado de la API y la base de datos", "responses": { "200": { "description": "OK" } } } },
+    "/health": {
+      "get": {
+        "tags": [
+          "Salud"
+        ],
+        "security": [],
+        "summary": "Estado de la API y la base de datos",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/auth/register": {
       "post": {
-        "tags": ["Auth"], "security": [], "summary": "Registrar usuario",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["nombre", "email", "password"], "properties": { "nombre": { "type": "string" }, "email": { "type": "string", "format": "email" }, "password": { "type": "string", "minLength": 8, "description": "Mín. 8 caracteres, con letra y número" } } }, "example": { "nombre": "Ana", "email": "ana@example.com", "password": "Secreta123" } } } },
-        "responses": { "201": { "description": "Creado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthResponse" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "409": { "description": "Correo ya registrado" }, "429": { "description": "Demasiados intentos" } }
+        "tags": [
+          "Auth"
+        ],
+        "security": [],
+        "summary": "Registrar usuario",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "nombre",
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "nombre": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "description": "Mín. 8 caracteres, con letra y número"
+                  }
+                }
+              },
+              "example": {
+                "nombre": "Ana",
+                "email": "ana@example.com",
+                "password": "Secreta123"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "409": {
+            "description": "Correo ya registrado"
+          },
+          "429": {
+            "description": "Demasiados intentos"
+          }
+        }
       }
     },
     "/auth/login": {
       "post": {
-        "tags": ["Auth"], "security": [], "summary": "Iniciar sesión",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["email", "password"], "properties": { "email": { "type": "string" }, "password": { "type": "string" } } }, "example": { "email": "ana@example.com", "password": "Secreta123" } } } },
-        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthResponse" } } } }, "401": { "$ref": "#/components/responses/Unauthorized" }, "429": { "description": "Demasiados intentos" } }
+        "tags": [
+          "Auth"
+        ],
+        "security": [],
+        "summary": "Iniciar sesión",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "email": "ana@example.com",
+                "password": "Secreta123"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "description": "Demasiados intentos"
+          }
+        }
       }
     },
-    "/auth/me": { "get": { "tags": ["Auth"], "summary": "Perfil del usuario autenticado", "responses": { "200": { "description": "OK" }, "401": { "$ref": "#/components/responses/Unauthorized" } } } },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Perfil del usuario autenticado",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
     "/projects": {
-      "get": { "tags": ["Proyectos"], "summary": "Listar mis proyectos", "parameters": [{ "$ref": "#/components/parameters/page" }, { "$ref": "#/components/parameters/limit" }, { "name": "estado", "in": "query", "schema": { "type": "string", "enum": ["activo", "pausado", "completado", "archivado"] } }], "responses": { "200": { "description": "{ items, page, limit, total }" }, "401": { "$ref": "#/components/responses/Unauthorized" } } },
-      "post": { "tags": ["Proyectos"], "summary": "Crear proyecto", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectInput" } } } }, "responses": { "201": { "description": "Creado" }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" } } }
+      "get": {
+        "tags": [
+          "Proyectos"
+        ],
+        "summary": "Listar mis proyectos",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "activo",
+                "pausado",
+                "completado",
+                "archivado"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ items, page, limit, total }"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Proyectos"
+        ],
+        "summary": "Crear proyecto",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Creado"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
     },
     "/projects/{id}": {
-      "parameters": [{ "$ref": "#/components/parameters/id" }],
-      "get": { "tags": ["Proyectos"], "summary": "Consultar proyecto", "responses": { "200": { "description": "OK" }, "404": { "$ref": "#/components/responses/NotFound" } } },
-      "put": { "tags": ["Proyectos"], "summary": "Actualizar proyecto", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectInput" } } } }, "responses": { "200": { "description": "OK" }, "400": { "$ref": "#/components/responses/BadRequest" }, "404": { "$ref": "#/components/responses/NotFound" } } },
-      "patch": { "tags": ["Proyectos"], "summary": "Actualizar parcialmente", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectInput" } } } }, "responses": { "200": { "description": "OK" }, "404": { "$ref": "#/components/responses/NotFound" } } },
-      "delete": { "tags": ["Proyectos"], "summary": "Eliminar proyecto (y sus tareas)", "responses": { "204": { "$ref": "#/components/responses/NoContent" }, "404": { "$ref": "#/components/responses/NotFound" } } }
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Proyectos"
+        ],
+        "summary": "Consultar proyecto",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Proyectos"
+        ],
+        "summary": "Actualizar proyecto",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Proyectos"
+        ],
+        "summary": "Actualizar parcialmente",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Proyectos"
+        ],
+        "summary": "Eliminar proyecto (y sus tareas) — solo admin",
+        "responses": {
+          "200": {
+            "description": "Eliminado",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "data": {
+                    "message": "Proyecto eliminado",
+                    "id": "6660…"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
     },
     "/projects/{id}/tasks": {
-      "get": { "tags": ["Proyectos", "Tareas"], "summary": "Tareas de un proyecto", "parameters": [{ "$ref": "#/components/parameters/id" }, { "$ref": "#/components/parameters/page" }, { "$ref": "#/components/parameters/limit" }, { "$ref": "#/components/parameters/estadoTarea" }, { "$ref": "#/components/parameters/prioridad" }], "responses": { "200": { "description": "{ items, page, limit, total }" }, "404": { "$ref": "#/components/responses/NotFound" } } }
+      "get": {
+        "tags": [
+          "Proyectos",
+          "Tareas"
+        ],
+        "summary": "Tareas de un proyecto",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/estadoTarea"
+          },
+          {
+            "$ref": "#/components/parameters/prioridad"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ items, page, limit, total }"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
     },
     "/tasks": {
-      "get": { "tags": ["Tareas"], "summary": "Listar mis tareas", "parameters": [{ "$ref": "#/components/parameters/page" }, { "$ref": "#/components/parameters/limit" }, { "$ref": "#/components/parameters/estadoTarea" }, { "$ref": "#/components/parameters/prioridad" }, { "name": "project", "in": "query", "schema": { "type": "string" } }], "responses": { "200": { "description": "{ items, page, limit, total }" } } },
-      "post": { "tags": ["Tareas"], "summary": "Crear tarea", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskInput" } } } }, "responses": { "201": { "description": "Creada" }, "400": { "$ref": "#/components/responses/BadRequest" }, "404": { "description": "Proyecto no encontrado" } } }
+      "get": {
+        "tags": [
+          "Tareas"
+        ],
+        "summary": "Listar mis tareas",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/estadoTarea"
+          },
+          {
+            "$ref": "#/components/parameters/prioridad"
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ items, page, limit, total }"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tareas"
+        ],
+        "summary": "Crear tarea",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Creada"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "description": "Proyecto no encontrado"
+          }
+        }
+      }
     },
     "/tasks/{id}": {
-      "parameters": [{ "$ref": "#/components/parameters/id" }],
-      "get": { "tags": ["Tareas"], "summary": "Consultar tarea", "responses": { "200": { "description": "OK" }, "404": { "$ref": "#/components/responses/NotFound" } } },
-      "put": { "tags": ["Tareas"], "summary": "Actualizar tarea", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskInput" } } } }, "responses": { "200": { "description": "OK" }, "404": { "$ref": "#/components/responses/NotFound" } } },
-      "patch": { "tags": ["Tareas"], "summary": "Actualizar parcialmente", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskInput" } } } }, "responses": { "200": { "description": "OK" }, "404": { "$ref": "#/components/responses/NotFound" } } },
-      "delete": { "tags": ["Tareas"], "summary": "Eliminar tarea", "responses": { "204": { "$ref": "#/components/responses/NoContent" }, "404": { "$ref": "#/components/responses/NotFound" } } }
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Tareas"
+        ],
+        "summary": "Consultar tarea",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tareas"
+        ],
+        "summary": "Actualizar tarea",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Tareas"
+        ],
+        "summary": "Actualizar parcialmente",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tareas"
+        ],
+        "summary": "Eliminar tarea — solo admin",
+        "responses": {
+          "200": {
+            "description": "Eliminado",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "data": {
+                    "message": "Tarea eliminada",
+                    "id": "6660…"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
     }
   }
 }

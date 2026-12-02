@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "API Proyectos y Tareas",
-    "description": "Ejecuta en orden: Registro (o Login) guarda el token; Crear proyecto y Crear tarea guardan sus ids. Cambia la variable baseUrl según el entorno.",
+    "description": "Colección principal. 1) Ejecuta \"Demo\" en orden para la presentación de 3 minutos. 2) El resto de carpetas tiene todas las rutas. Eliminar exige rol admin: completa adminEmail y adminPassword en el entorno.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -30,9 +30,262 @@
     {
       "key": "taskId",
       "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "adminEmail",
+      "value": ""
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
+    },
+    {
+      "key": "demoProjectId",
+      "value": ""
+    },
+    {
+      "key": "demoEmail",
+      "value": ""
     }
   ],
   "item": [
+    {
+      "name": "Demo (3 minutos)",
+      "description": "Los 4 pasos de la demo del checklist, en orden.",
+      "item": [
+        {
+          "name": "1a Registro (muestra el token)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('demoEmail', 'demo' + Date.now() + '@example.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "if (b.data) { pm.collectionVariables.set('token', b.data.token); console.log('TOKEN:', b.data.token); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Usuario Demo\",\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"Secreta123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "1b Login (muestra el token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('200 OK con token JWT', () => { pm.response.to.have.status(200); pm.expect(b.data.token.split('.')).to.have.length(3); });",
+                  "pm.collectionVariables.set('token', b.data.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"Secreta123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2 Crear proyecto CON token → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('demoProjectId', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/projects",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Proyecto de la demo\",\n  \"descripcion\": \"Creado con token\"\n}"
+            }
+          }
+        },
+        {
+          "name": "3 Misma petición SIN token → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/projects",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Proyecto de la demo\",\n  \"descripcion\": \"Creado con token\"\n}"
+            }
+          }
+        },
+        {
+          "name": "4a Eliminar con usuario normal → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "url": "{{baseUrl}}/projects/{{demoProjectId}}"
+          }
+        },
+        {
+          "name": "4b Login admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('El usuario es admin', () => pm.expect(pm.response.json().data.user.rol).to.eql('admin'));",
+                  "pm.collectionVariables.set('adminToken', pm.response.json().data.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "4c Eliminar con admin → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Mensaje de eliminado', () => pm.expect(pm.response.json().data.message).to.eql('Proyecto eliminado'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "url": "{{baseUrl}}/projects/{{demoProjectId}}"
+          }
+        }
+      ]
+    },
     {
       "name": "Salud",
       "request": {
@@ -55,7 +308,7 @@
                 "exec": [
                   "const b = pm.response.json();",
                   "if (b.data && b.data.token) pm.collectionVariables.set('token', b.data.token);",
-                  "pm.test('201', () => pm.response.to.have.status(201));"
+                  "pm.test('201 creado o 409 si el correo ya existe', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
                 ]
               }
             }
@@ -115,6 +368,38 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "Login admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('El usuario es admin', () => pm.expect(pm.response.json().data.user.rol).to.eql('admin'));",
+                  "pm.collectionVariables.set('adminToken', pm.response.json().data.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            }
           }
         }
       ]
@@ -272,19 +557,39 @@
           }
         },
         {
-          "name": "Eliminar tarea",
+          "name": "Eliminar tarea (admin)",
           "request": {
             "method": "DELETE",
-            "url": "{{baseUrl}}/tasks/{{taskId}}"
+            "url": "{{baseUrl}}/tasks/{{taskId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
           }
         }
       ]
     },
     {
-      "name": "Eliminar proyecto (al final)",
+      "name": "Eliminar proyecto (al final) (admin)",
       "request": {
         "method": "DELETE",
-        "url": "{{baseUrl}}/projects/{{projectId}}"
+        "url": "{{baseUrl}}/projects/{{projectId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        }
       }
     }
   ]

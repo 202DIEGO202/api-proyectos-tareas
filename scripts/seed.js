@@ -33,6 +33,13 @@ const DEMO_PASSWORD = process.env.SEED_PASSWORD || 'Demo12345';
     { titulo: 'Diseñar pantallas de login', prioridad: 'alta', fechaLimite: '2027-01-10', project: app._id, owner: user._id },
   ]);
 
+  // Administrador de demostración (solo si se define SEED_ADMIN_PASSWORD, para no dejar claves fijas).
+  if (process.env.SEED_ADMIN_PASSWORD) {
+    await User.deleteOne({ email: 'admin@example.com' });
+    await User.create({ nombre: 'Administrador', email: 'admin@example.com', password: process.env.SEED_ADMIN_PASSWORD, rol: 'admin' });
+    console.log('Admin creado: admin@example.com');
+  }
+
   console.log(`Datos de ejemplo creados. Usuario: ${DEMO_EMAIL}`);
   await mongoose.disconnect();
 })().catch((err) => {

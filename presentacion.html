@@ -75,12 +75,12 @@
   <section class="slide">
     <div class="kicker">Proyecto backend</div>
     <h1>API REST de<br>Proyectos y Tareas</h1>
-    <p class="lead">Una API para que cada usuario registre sus proyectos y organice sus tareas, con autenticación segura y datos en MongoDB Atlas.</p>
+    <p class="lead">Una API para que cada usuario registre sus proyectos y organice sus tareas, con login JWT, validación con Zod y eliminación reservada al rol admin.</p>
     <div style="margin-top:22px">
       <span class="tag">Node.js</span><span class="tag">Express</span><span class="tag">MongoDB Atlas</span><span class="tag">Mongoose</span>
-      <span class="tag">bcrypt</span><span class="tag">JWT</span><span class="tag">Joi</span><span class="tag">Docker</span><span class="tag">Nginx</span>
+      <span class="tag">bcrypt</span><span class="tag">JWT</span><span class="tag">Zod</span><span class="tag">Roles</span><span class="tag">Docker</span><span class="tag">Nginx</span>
     </div>
-    <p class="hint">Navega con <kbd>←</kbd> <kbd>→</kbd>, <kbd>Espacio</kbd>, <kbd>Inicio</kbd>/<kbd>Fin</kbd> o deslizando en pantallas táctiles.</p>
+    <p class="hint">Repositorio: <code>github.com/202DIEGO202/api-proyectos-tareas</code><br>Navega con <kbd>←</kbd> <kbd>→</kbd>, <kbd>Espacio</kbd>, <kbd>Inicio</kbd>/<kbd>Fin</kbd> o deslizando en pantallas táctiles.</p>
   </section>
 
   <section class="slide">
@@ -91,6 +91,7 @@
       <div class="card"><h3>📁 Proyectos</h3><p>Crear, listar, consultar, actualizar y eliminar proyectos propios.</p></div>
       <div class="card"><h3>✅ Tareas</h3><p>Tareas con estado, prioridad y fecha límite, agrupadas por proyecto.</p></div>
       <div class="card"><h3>🔒 Privacidad</h3><p>Cada usuario solo ve y modifica sus propios datos.</p></div>
+      <div class="card"><h3>👑 Rol admin</h3><p>Eliminar proyectos o tareas está reservado a administradores (403 para el resto).</p></div>
     </div>
   </section>
 
@@ -101,7 +102,8 @@
     <div class="flow" id="flow">
       <div class="step" data-i="0">Ruta</div><span class="arrow">→</span>
       <div class="step" data-i="1">Auth JWT</div><span class="arrow">→</span>
-      <div class="step" data-i="2">Validación</div><span class="arrow">→</span>
+      <div class="step" data-i="6">Rol (403)</div><span class="arrow">→</span>
+      <div class="step" data-i="2">Validación Zod</div><span class="arrow">→</span>
       <div class="step" data-i="3">Controlador</div><span class="arrow">→</span>
       <div class="step" data-i="4">Modelo</div><span class="arrow">→</span>
       <div class="step" data-i="5">Respuesta JSON</div>
@@ -112,8 +114,8 @@
 ├── <span class="k">models/</span>       User · Project · Task           <span class="c">(Modelo)</span>
 ├── <span class="k">controllers/</span>  auth · project · task           <span class="c">(Controlador)</span>
 ├── <span class="k">routes/</span>       URL → middleware → controlador
-├── <span class="k">middleware/</span>   auth · validate · errorHandler
-├── <span class="k">validations/</span>  esquemas Joi
+├── <span class="k">middleware/</span>   auth · authorize · validate · errorHandler
+├── <span class="k">validations/</span>  esquemas Zod
 └── <span class="k">app.js / server.js</span></pre>
   </section>
 
@@ -123,7 +125,7 @@
     <div class="er">
       <div class="card"><h3>Usuario</h3>
         <div class="field">nombre</div><div class="field">email <small>único</small></div>
-        <div class="field">password <small>hash bcrypt</small></div><div class="field">createdAt · updatedAt</div></div>
+        <div class="field">password <small>hash bcrypt</small></div><div class="field">rol <small>user · admin</small></div><div class="field">createdAt · updatedAt</div></div>
       <div class="rel">1 ─── N</div>
       <div class="card"><h3>Proyecto</h3>
         <div class="field">nombre</div><div class="field">descripcion</div>
@@ -142,7 +144,7 @@
 
   <section class="slide">
     <div class="kicker">Autenticación</div>
-    <h2>bcrypt + JWT</h2>
+    <h2>bcrypt + JWT + roles</h2>
     <div class="grid">
       <div class="card"><h3>1 · Registro</h3><p>La contraseña se convierte en un hash bcrypt (12 rondas) antes de guardarse. Nunca se almacena ni se devuelve en texto plano.</p></div>
       <div class="card"><h3>2 · Login</h3><p>bcrypt compara la contraseña con el hash. Si coincide, se firma un JWT con el id del usuario y una vigencia configurable.</p></div>
@@ -155,7 +157,10 @@ userSchema.<span class="k">pre</span>(<span class="s">'save'</span>, <span class
 });
 
 <span class="c">// controllers/auth.controller.js</span>
-jwt.sign({ sub: user.id }, JWT_SECRET, { expiresIn: <span class="s">'1h'</span>, algorithm: <span class="s">'HS256'</span> });</pre>
+jwt.sign({ sub: user.id, rol: user.rol }, JWT_SECRET, { expiresIn: <span class="s">'1h'</span>, algorithm: <span class="s">'HS256'</span> });
+
+<span class="c">// middleware/authorize.js → DELETE solo para admin</span>
+<span class="k">if</span> (!roles.includes(req.user.rol)) <span class="k">return</span> next(<span class="k">new</span> ApiError(<span class="n">403</span>, <span class="s">'Acceso denegado'</span>));</pre>
   </section>
 
   <section class="slide">
@@ -166,12 +171,12 @@ jwt.sign({ sub: user.id }, JWT_SECRET, { expiresIn: <span class="s">'1h'</span>,
       <tr><td><span class="pill POST">POST</span></td><td><code>/auth/register</code> · <code>/auth/login</code></td><td>Registro e inicio de sesión</td></tr>
       <tr><td><span class="pill GET">GET</span></td><td><code>/auth/me</code></td><td>Perfil autenticado</td></tr>
       <tr><td><span class="pill POST">POST</span> <span class="pill GET">GET</span></td><td><code>/projects</code></td><td>Crear · listar (paginado, filtro por estado)</td></tr>
-      <tr><td><span class="pill GET">GET</span> <span class="pill PUT">PUT</span> <span class="pill PATCH">PATCH</span> <span class="pill DELETE">DELETE</span></td><td><code>/projects/:id</code></td><td>Consultar · actualizar · eliminar</td></tr>
+      <tr><td><span class="pill GET">GET</span> <span class="pill PUT">PUT</span> <span class="pill PATCH">PATCH</span> <span class="pill DELETE">DELETE</span></td><td><code>/projects/:id</code></td><td>Consultar · actualizar · eliminar <b>(solo admin)</b></td></tr>
       <tr><td><span class="pill GET">GET</span></td><td><code>/projects/:id/tasks</code></td><td>Tareas de un proyecto</td></tr>
       <tr><td><span class="pill POST">POST</span> <span class="pill GET">GET</span></td><td><code>/tasks</code></td><td>Crear · listar (estado, prioridad, proyecto)</td></tr>
-      <tr><td><span class="pill GET">GET</span> <span class="pill PUT">PUT</span> <span class="pill PATCH">PATCH</span> <span class="pill DELETE">DELETE</span></td><td><code>/tasks/:id</code></td><td>Consultar · actualizar · eliminar</td></tr>
+      <tr><td><span class="pill GET">GET</span> <span class="pill PUT">PUT</span> <span class="pill PATCH">PATCH</span> <span class="pill DELETE">DELETE</span></td><td><code>/tasks/:id</code></td><td>Consultar · actualizar · eliminar <b>(solo admin)</b></td></tr>
     </table>
-    <p style="color:var(--muted)">Documentación interactiva en <code>/api/docs</code> (Swagger) y colección de Postman incluida.</p>
+    <p style="color:var(--muted)">Códigos usados: 200 · 201 · 400 · 401 · <b>403</b> · 404 · 409. Documentación en <code>/api/docs</code> (Swagger) y colecciones de Postman incluidas.</p>
   </section>
 
   <section class="slide">
@@ -179,7 +184,7 @@ jwt.sign({ sub: user.id }, JWT_SECRET, { expiresIn: <span class="s">'1h'</span>,
     <h2>Usando la API</h2>
     <div class="tabs" id="exTabs">
       <button data-k="login" class="on">Login</button><button data-k="project">Crear proyecto</button>
-      <button data-k="task">Crear tarea</button><button data-k="error">Error de validación</button><button data-k="foreign">Recurso ajeno</button>
+      <button data-k="task">Crear tarea</button><button data-k="error">Error de validación</button><button data-k="foreign">Recurso ajeno</button><button data-k="forbidden">403 sin rol admin</button>
     </div>
     <pre id="exCode"></pre>
   </section>
@@ -189,9 +194,9 @@ jwt.sign({ sub: user.id }, JWT_SECRET, { expiresIn: <span class="s">'1h'</span>,
     <h2>Controles aplicados</h2>
     <div class="grid">
       <div class="card"><h3>Entrada</h3><ul class="check">
-        <li>Joi valida y normaliza todo</li><li>Campos desconocidos se descartan</li><li>Anti inyección NoSQL (sanitizeFilter)</li><li>Cuerpo JSON máx. 10 kB</li></ul></div>
+        <li>Zod valida al crear y editar</li><li>Campos desconocidos se descartan</li><li>Anti inyección NoSQL (sanitizeFilter)</li><li>Cuerpo JSON máx. 10 kB</li></ul></div>
       <div class="card"><h3>Acceso</h3><ul class="check">
-        <li>JWT con algoritmo fijo</li><li>Filtro por <code>_id + owner</code></li><li>Recursos ajenos → 404</li><li>owner sale del token</li></ul></div>
+        <li>JWT con caducidad (1 h)</li><li>DELETE solo admin → 403</li><li>Filtro por <code>_id + owner</code></li><li>Recursos ajenos → 404</li><li>owner sale del token</li></ul></div>
       <div class="card"><h3>Servidor</h3><ul class="check">
         <li>Helmet (cabeceras seguras)</li><li>CORS con lista blanca</li><li>Rate limit general y en login</li><li>trust proxy tras Nginx</li></ul></div>
       <div class="card"><h3>Operación</h3><ul class="check">
@@ -202,12 +207,41 @@ jwt.sign({ sub: user.id }, JWT_SECRET, { expiresIn: <span class="s">'1h'</span>,
   <section class="slide">
     <div class="kicker">Calidad</div>
     <h2>Pruebas automatizadas</h2>
-    <p class="lead">28 pruebas de integración con Jest + Supertest sobre una MongoDB real: todas pasan.</p>
+    <p class="lead">33 pruebas con Jest + Supertest y 36 verificaciones de Postman ejecutadas contra producción por HTTPS: todas pasan.</p>
     <div class="grid">
       <div class="card"><h3>Autenticación</h3><p>Registro, hash, login, credenciales inválidas, token falso, perfil.</p></div>
       <div class="card"><h3>CRUD</h3><p>Crear, listar, filtrar, paginar, actualizar (PUT/PATCH) y eliminar en cascada.</p></div>
       <div class="card"><h3>Validación</h3><p>Campos obligatorios, enums, fechas, ids, JSON mal formado, tamaño, inyección.</p></div>
-      <div class="card"><h3>Aislamiento</h3><p>Un usuario no puede ver, modificar, borrar ni crear tareas en proyectos de otro.</p></div>
+      <div class="card"><h3>Roles y aislamiento</h3><p>Usuario normal → 403 al eliminar; admin → 200. Nadie ve ni edita datos de otro.</p></div>
+    </div>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">Demo · 3 minutos</div>
+    <h2>Los 4 pasos en Postman</h2>
+    <p style="color:var(--muted)">Carpeta <b>Demo (3 minutos)</b> de la colección, entorno <b>Producción (HTTPS)</b>.</p>
+    <table>
+      <tr><th>#</th><th>Petición</th><th>Resultado esperado</th></tr>
+      <tr><td>1</td><td><span class="pill POST">POST</span> <code>/auth/register</code> y <code>/auth/login</code></td><td><b>201 / 200</b>: se muestra el token JWT</td></tr>
+      <tr><td>2</td><td><span class="pill POST">POST</span> <code>/projects</code> con <code>Authorization: Bearer …</code></td><td><b>201 Created</b></td></tr>
+      <tr><td>3</td><td><span class="pill POST">POST</span> <code>/projects</code> sin token</td><td><b>401 Unauthorized</b></td></tr>
+      <tr><td>4</td><td><span class="pill DELETE">DELETE</span> <code>/projects/:id</code> con usuario normal → con admin</td><td><b>403 Forbidden</b> → <b>200 OK</b></td></tr>
+    </table>
+    <p style="color:var(--muted);margin-top:14px">Verificado contra producción: los 4 pasos responden con el código esperado.</p>
+  </section>
+
+  <section class="slide">
+    <div class="kicker">Checklist del proyecto</div>
+    <h2>Requisitos cumplidos</h2>
+    <div class="grid">
+      <div class="card"><h3>Base de datos · API</h3><ul class="check">
+        <li>Modelos Mongoose con tipos y obligatorios</li><li>CRUD completo</li><li>Rutas, controladores y modelos</li><li>200 · 201 · 400 · 401 · 403 · 404</li></ul></div>
+      <div class="card"><h3>Validación y errores</h3><ul class="check">
+        <li>Zod al crear y al editar</li><li>Middleware de errores JSON sin trazas</li><li>404 JSON en rutas inexistentes</li></ul></div>
+      <div class="card"><h3>Seguridad</h3><ul class="check">
+        <li>Registro y login con bcrypt</li><li>JWT con caducidad</li><li>Crear/editar/eliminar con token (401)</li><li>Eliminar solo admin (403)</li><li>.env fuera de GitHub</li></ul></div>
+      <div class="card"><h3>Entrega y extras</h3><ul class="check">
+        <li>Repo en GitHub sin .env ni node_modules</li><li>README con endpoints</li><li>Filtros por query params</li><li>Relación entre colecciones</li><li>Despliegue con HTTPS</li></ul></div>
     </div>
   </section>
 
@@ -218,7 +252,7 @@ jwt.sign({ sub: user.id }, JWT_SECRET, { expiresIn: <span class="s">'1h'</span>,
       <div><h3>Local</h3><pre>npm install
 cp .env.example .env   <span class="c"># MONGODB_URI, JWT_SECRET</span>
 npm run dev
-npm run seed           <span class="c"># datos demo</span>
+node scripts/crear-admin.js correo  <span class="c"># rol admin</span>
 npm test</pre></div>
       <div><h3>VPS (Docker Compose)</h3><pre>cp .env.example .env  <span class="c"># + DOMAIN, email</span>
 ./deploy/init-letsencrypt.sh
@@ -231,13 +265,13 @@ curl https://$DOMAIN/api/v1/health</pre>
     <div class="kicker">Despliegue</div>
     <h2>Estado del despliegue</h2>
     <div class="status" style="border-color:var(--accent2);background:#11281f">
-      <h3 style="color:var(--accent2)">✅ Desplegado y verificado por HTTPS (1 dic 2026)</h3>
+      <h3 style="color:var(--accent2)">✅ Desplegado y verificado por HTTPS</h3>
       <p>URL base: <code>https://148-113-146-80.sslip.io/api/v1</code> · Swagger: <code>https://148-113-146-80.sslip.io/api/docs</code></p>
       <ul class="check">
         <li>Certificado Let's Encrypt válido hasta el 1 mar 2027, con renovación automática</li>
         <li>HTTP redirige a HTTPS (301) y se envía HSTS</li>
         <li>La API (puerto 3000) no está expuesta: solo Nginx en 80/443</li>
-        <li>Colección de Postman: 29 solicitudes y 32 verificaciones, todas correctas contra producción</li>
+        <li>Postman contra producción: demo completa y 33 peticiones con 36 verificaciones, todas correctas</li>
       </ul>
       <p style="font-size:14px">Dominio temporal gratuito <b>sslip.io</b> (resuelve a la IP de la VPS). Base de datos: MongoDB en contenedor en la VPS hasta configurar la URI de MongoDB Atlas en el <code>.env</code>.</p>
     </div>
@@ -298,10 +332,11 @@ curl https://$DOMAIN/api/v1/health</pre>
   const flowText = [
     '<b>Ruta</b> (routes/index.js): asocia método y URL, por ejemplo <code>PATCH /api/v1/tasks/:id</code>, con su cadena de middleware y controlador.',
     '<b>Auth JWT</b> (middleware/auth.js): lee el token Bearer, verifica firma y expiración y carga el usuario en <code>req.user</code>. Sin token válido → 401.',
-    '<b>Validación</b> (middleware/validate.js + Joi): comprueba tipos, longitudes y valores permitidos, normaliza y descarta campos desconocidos. Si falla → 400 con detalle por campo.',
+    '<b>Validación</b> (middleware/validate.js + <b>Zod</b>): al crear y editar comprueba tipos, longitudes y valores permitidos, normaliza y descarta campos desconocidos. Si falla → 400 con detalle por campo.',
     '<b>Controlador</b> (controllers/): aplica la lógica. Busca el recurso por <code>_id + owner</code>, así un recurso ajeno responde 404.',
     '<b>Modelo</b> (models/): esquema Mongoose que define campos, valores por defecto, enums y fechas automáticas; guarda en MongoDB Atlas.',
-    '<b>Respuesta</b>: JSON uniforme <code>{ success, data }</code>. Cualquier error pasa por el manejador central y sale como <code>{ success:false, message, errors }</code>.'
+    '<b>Respuesta</b>: JSON uniforme <code>{ success, data }</code>. Cualquier error pasa por el manejador central y sale como <code>{ success:false, message, errors }</code>, sin trazas.',
+    '<b>Rol</b> (middleware/authorize.js): solo en DELETE. Si <code>req.user.rol</code> no es <code>admin</code> responde <b>403 Forbidden</b>: sé quién eres, pero no tienes permiso.'
   ];
   const steps = document.querySelectorAll('#flow .step');
   function pick(n) {
@@ -316,7 +351,8 @@ curl https://$DOMAIN/api/v1/health</pre>
     login: '<span class="k">POST</span> /api/v1/auth/login\n{ <span class="s">"email"</span>: <span class="s">"ana@example.com"</span>, <span class="s">"password"</span>: <span class="s">"Secreta123"</span> }\n\n<span class="c">← 200 OK</span>\n{ <span class="s">"success"</span>: <span class="n">true</span>,\n  <span class="s">"data"</span>: { <span class="s">"user"</span>: { <span class="s">"id"</span>: <span class="s">"665f…"</span>, <span class="s">"nombre"</span>: <span class="s">"Ana"</span>, <span class="s">"email"</span>: <span class="s">"ana@example.com"</span> },\n            <span class="s">"token"</span>: <span class="s">"eyJhbGciOiJIUzI1NiIs…"</span> } }',
     project: '<span class="k">POST</span> /api/v1/projects\nAuthorization: Bearer eyJhbGci…\n{ <span class="s">"nombre"</span>: <span class="s">"Sitio web"</span>, <span class="s">"descripcion"</span>: <span class="s">"Rediseño"</span> }\n\n<span class="c">← 201 Created</span>\n{ <span class="s">"success"</span>: <span class="n">true</span>,\n  <span class="s">"data"</span>: { <span class="s">"id"</span>: <span class="s">"6660…"</span>, <span class="s">"nombre"</span>: <span class="s">"Sitio web"</span>, <span class="s">"estado"</span>: <span class="s">"activo"</span>,\n            <span class="s">"owner"</span>: <span class="s">"665f…"</span>, <span class="s">"createdAt"</span>: <span class="s">"2026-12-01T03:00:00.000Z"</span> } }',
     task: '<span class="k">POST</span> /api/v1/tasks\n{ <span class="s">"titulo"</span>: <span class="s">"Diseñar portada"</span>, <span class="s">"prioridad"</span>: <span class="s">"alta"</span>,\n  <span class="s">"fechaLimite"</span>: <span class="s">"2026-12-31"</span>, <span class="s">"project"</span>: <span class="s">"6660…"</span> }\n\n<span class="c">← 201 Created</span>\n{ <span class="s">"success"</span>: <span class="n">true</span>,\n  <span class="s">"data"</span>: { <span class="s">"titulo"</span>: <span class="s">"Diseñar portada"</span>, <span class="s">"estado"</span>: <span class="s">"pendiente"</span>, <span class="s">"prioridad"</span>: <span class="s">"alta"</span>,\n            <span class="s">"fechaLimite"</span>: <span class="s">"2026-12-31T00:00:00.000Z"</span>, <span class="s">"project"</span>: <span class="s">"6660…"</span> } }',
-    error: '<span class="k">POST</span> /api/v1/tasks\n{ <span class="s">"titulo"</span>: <span class="s">""</span>, <span class="s">"prioridad"</span>: <span class="s">"urgente"</span> }\n\n<span class="c">← 400 Bad Request</span>\n{ <span class="s">"success"</span>: <span class="n">false</span>, <span class="s">"message"</span>: <span class="s">"Datos de entrada inválidos"</span>,\n  <span class="s">"errors"</span>: [ { <span class="s">"campo"</span>: <span class="s">"titulo"</span>, <span class="s">"mensaje"</span>: <span class="s">"\\"titulo\\" is not allowed to be empty"</span> },\n              { <span class="s">"campo"</span>: <span class="s">"prioridad"</span>, <span class="s">"mensaje"</span>: <span class="s">"\\"prioridad\\" must be one of [baja, media, alta]"</span> },\n              { <span class="s">"campo"</span>: <span class="s">"project"</span>, <span class="s">"mensaje"</span>: <span class="s">"\\"project\\" is required"</span> } ] }',
+    error: '<span class="k">POST</span> /api/v1/tasks\n{ <span class="s">"titulo"</span>: <span class="s">""</span>, <span class="s">"prioridad"</span>: <span class="s">"urgente"</span> }\n\n<span class="c">← 400 Bad Request (validación Zod)</span>\n{ <span class="s">"success"</span>: <span class="n">false</span>, <span class="s">"message"</span>: <span class="s">"Datos de entrada inválidos"</span>,\n  <span class="s">"errors"</span>: [ { <span class="s">"campo"</span>: <span class="s">"titulo"</span>, <span class="s">"mensaje"</span>: <span class="s">"Obligatorio"</span> },\n              { <span class="s">"campo"</span>: <span class="s">"prioridad"</span>, <span class="s">"mensaje"</span>: <span class="s">"Opción inválida: se esperaba una de baja | media | alta"</span> },\n              { <span class="s">"campo"</span>: <span class="s">"project"</span>, <span class="s">"mensaje"</span>: <span class="s">"Obligatorio"</span> } ] }',
+    forbidden: '<span class="c"># Usuario normal intenta eliminar</span>\n<span class="k">DELETE</span> /api/v1/projects/6660…\nAuthorization: Bearer &lt;token de usuario&gt;\n\n<span class="c">← 403 Forbidden</span>\n{ <span class="s">"success"</span>: <span class="n">false</span>, <span class="s">"message"</span>: <span class="s">"Acceso denegado: se requiere rol admin"</span> }\n\n<span class="c"># El mismo DELETE con token de admin</span>\n<span class="c">← 200 OK</span>\n{ <span class="s">"success"</span>: <span class="n">true</span>, <span class="s">"data"</span>: { <span class="s">"message"</span>: <span class="s">"Proyecto eliminado"</span> } }',
     foreign: '<span class="c"># El usuario B intenta borrar un proyecto del usuario A</span>\n<span class="k">DELETE</span> /api/v1/projects/6660…\nAuthorization: Bearer &lt;token de B&gt;\n\n<span class="c">← 404 Not Found</span>\n{ <span class="s">"success"</span>: <span class="n">false</span>, <span class="s">"message"</span>: <span class="s">"Proyecto no encontrado"</span> }\n\n<span class="c"># No se revela si el recurso existe: para B, simplemente no está.</span>'
   };
   const btns = document.querySelectorAll('#exTabs button');

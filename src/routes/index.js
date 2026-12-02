@@ -4,6 +4,7 @@ const rateLimit = require('express-rate-limit');
 const config = require('../config/env');
 const auth = require('../middleware/auth');
 const validate = require('../middleware/validate');
+const authorize = require('../middleware/authorize');
 const v = require('../validations');
 const { asyncHandler: h } = require('../utils/helpers');
 const authC = require('../controllers/auth.controller');
@@ -38,7 +39,7 @@ projects.route('/:id')
   .get(validate(v.project.byId), h(projectC.get))
   .put(validate(v.project.update), h(projectC.update))
   .patch(validate(v.project.update), h(projectC.update))
-  .delete(validate(v.project.byId), h(projectC.remove));
+  .delete(authorize('admin'), validate(v.project.byId), h(projectC.remove)); // solo admin (403)
 projects.get('/:id/tasks', validate(v.task.byProject), h(taskC.listByProject));
 router.use('/projects', projects);
 
@@ -52,7 +53,7 @@ tasks.route('/:id')
   .get(validate(v.task.byId), h(taskC.get))
   .put(validate(v.task.update), h(taskC.update))
   .patch(validate(v.task.update), h(taskC.update))
-  .delete(validate(v.task.byId), h(taskC.remove));
+  .delete(authorize('admin'), validate(v.task.byId), h(taskC.remove)); // solo admin (403)
 router.use('/tasks', tasks);
 
 module.exports = router;

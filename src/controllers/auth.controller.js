@@ -4,7 +4,7 @@ const User = require('../models/User');
 const { ApiError, ok } = require('../utils/helpers');
 
 const signToken = (user) =>
-  jwt.sign({ sub: user.id }, config.jwtSecret, { expiresIn: config.jwtExpiresIn, algorithm: 'HS256' });
+  jwt.sign({ sub: user.id, rol: user.rol }, config.jwtSecret, { expiresIn: config.jwtExpiresIn, algorithm: 'HS256' });
 
 exports.register = async (req, res) => {
   const { nombre, email, password } = req.valid.body;

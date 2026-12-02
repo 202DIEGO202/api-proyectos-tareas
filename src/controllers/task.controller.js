@@ -54,8 +54,10 @@ exports.update = async (req, res) => {
   ok(res, task);
 };
 
+// Solo llega aquí un admin (middleware authorize): puede eliminar cualquier tarea.
 exports.remove = async (req, res) => {
-  const task = await findOwned(req.valid.params.id, req.user._id);
+  const task = await Task.findById(req.valid.params.id);
+  if (!task) throw new ApiError(404, 'Tarea no encontrada');
   await task.deleteOne();
-  res.status(204).end();
+  ok(res, { message: 'Tarea eliminada', id: task.id });
 };
