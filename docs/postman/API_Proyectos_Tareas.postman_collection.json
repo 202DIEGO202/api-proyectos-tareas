@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "API Proyectos y Tareas",
+    "name": "API Proyectos y Tareas v2",
     "description": "Colección principal. 1) Ejecuta \"Demo\" en orden para la presentación de 3 minutos. 2) El resto de carpetas tiene todas las rutas. Eliminar exige rol admin: completa adminEmail y adminPassword en el entorno.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },

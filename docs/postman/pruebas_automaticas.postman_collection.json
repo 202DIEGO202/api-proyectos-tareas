@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "API Proyectos y Tareas - Pruebas automáticas",
+    "name": "API Proyectos y Tareas - Pruebas automáticas v2",
     "description": "Ejecuta con Run collection en orden. Crea usuarios aleatorios A y B y verifica auth, JWT, CRUD, validación (Zod), 401/403/404 y aislamiento. Requiere un admin: completa adminEmail y adminPassword en el entorno.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
