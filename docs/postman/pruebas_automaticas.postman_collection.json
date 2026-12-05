@@ -839,6 +839,68 @@
       }
     },
     {
+      "name": "29b Usuario normal registra admin → 403",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/register-admin",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"nombre\": \"Intruso\", \"email\": \"intruso_{{runId}}@example.com\", \"password\": \"Secreta123\" }"
+        }
+      }
+    },
+    {
+      "name": "29c Admin registra admin → 201",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('201 y rol admin', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().data.user.rol).to.eql('admin'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/register-admin",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"nombre\": \"Admin {{runId}}\", \"email\": \"admin_{{runId}}@example.com\", \"password\": \"Secreta123\" }"
+        }
+      }
+    },
+    {
       "name": "30 Admin elimina tarea de A → 200",
       "event": [
         {

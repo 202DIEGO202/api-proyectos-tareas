@@ -26,6 +26,8 @@ const authLimiter = rateLimit({
   message: { success: false, message: 'Demasiados intentos, intenta más tarde' },
 });
 router.post('/auth/register', authLimiter, validate(v.auth.register), h(authC.register));
+// Registrar un admin: requiere token (401) de un admin (403).
+router.post('/auth/register-admin', auth, authorize('admin'), validate(v.auth.register), h(authC.registerAdmin));
 router.post('/auth/login', authLimiter, validate(v.auth.login), h(authC.login));
 router.get('/auth/me', auth, h(authC.me));
 

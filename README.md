@@ -15,7 +15,7 @@ cp .env.example .env        # Windows: copy .env.example .env  → completa MONG
 npm run dev                 # o: npm start
 ```
 
-Crear un administrador: regístralo normalmente y luego ejecuta:
+Crear un administrador: el **primero** se crea en el servidor (regístralo normalmente y luego ejecuta el script de abajo). Los siguientes los puede crear un admin con `POST /auth/register-admin`.
 
 ```bash
 node scripts/crear-admin.js correo@ejemplo.com
@@ -46,6 +46,7 @@ Base: `/api/v1`. 🔒 = requiere `Authorization: Bearer <token>`. 👑 = requier
 | Método | Ruta | Descripción | Respuestas |
 |---|---|---|---|
 | POST | `/auth/register` | Registro (siempre rol `user`) | 201, 400, 409 |
+| POST 🔒👑 | `/auth/register-admin` | Registrar un admin (solo otro admin puede) | 201, 400, 401, **403**, 409 |
 | POST | `/auth/login` | Login → devuelve el JWT | 200, 400, 401 |
 | GET 🔒 | `/auth/me` | Perfil del usuario autenticado | 200, 401 |
 | POST 🔒 | `/projects` | Crear proyecto | 201, 400, 401 |

@@ -13,6 +13,15 @@ exports.register = async (req, res) => {
   ok(res, { user, token: signToken(user) }, 201);
 };
 
+// Registro de administradores: solo un admin autenticado llega aquí (middleware authorize).
+// No devuelve token: el nuevo admin inicia sesión con su propio login.
+exports.registerAdmin = async (req, res) => {
+  const { nombre, email, password } = req.valid.body;
+  if (await User.exists({ email })) throw new ApiError(409, 'El correo ya está registrado');
+  const user = await User.create({ nombre, email, password, rol: 'admin' });
+  ok(res, { user }, 201);
+};
+
 exports.login = async (req, res) => {
   const { email, password } = req.valid.body;
   const user = await User.findOne({ email }).select('+password');

@@ -231,6 +231,18 @@ describe('CRUD de proyectos y tareas', () => {
     expect((await api.get(`${base}/projects/${projectId}`).set(bearer(token))).status).toBe(404);
     expect((await api.get(`${base}/tasks`).set(bearer(token))).body.data.total).toBe(0);
   });
+  test('registro de admin: sin token 401, usuario normal 403, admin 201', async () => {
+    const nuevo = { nombre: 'Admin Dos', email: 'admin2@example.com', password: 'Secreta123' };
+    expect((await api.post(`${base}/auth/register-admin`).send(nuevo)).status).toBe(401);
+    expect((await api.post(`${base}/auth/register-admin`).set(bearer(token)).send(nuevo)).status).toBe(403);
+    const res = await api.post(`${base}/auth/register-admin`).set(bearer(adminToken)).send(nuevo);
+    expect(res.status).toBe(201);
+    expect(res.body.data.user.rol).toBe('admin');
+    expect(res.body.data.user.password).toBeUndefined();
+    expect((await api.post(`${base}/auth/register-admin`).set(bearer(adminToken)).send(nuevo)).status).toBe(409);
+    const login = await api.post(`${base}/auth/login`).send({ email: nuevo.email, password: nuevo.password });
+    expect(login.body.data.user.rol).toBe('admin');
+  });
   test('admin: eliminar algo inexistente → 404', async () => {
     const id = new mongoose.Types.ObjectId().toString();
     expect((await api.delete(`${base}/projects/${id}`).set(bearer(adminToken))).status).toBe(404);
